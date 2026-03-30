@@ -1,390 +1,348 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import {
-  Users, Briefcase, TrendingUp, Brain, CheckCircle, Clock,
-  Search, Filter, ArrowUpRight, Eye, MessageSquare, Plus,
-  Crown, BarChart3, MapPin, Bell
+  LayoutDashboard, Briefcase, Users, BarChart3, Settings,
+  Plus, Search, Eye, Edit, Trash2, ChevronRight,
+  TrendingUp, Clock, CheckCircle, Target, Sparkles,
+  Building2, MapPin, Bell, ArrowUpRight
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Navbar from "@/components/Navbar";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { getLoginUrl } from "@/const";
 
-interface Candidate {
-  id: string;
-  name: string;
-  title: string;
-  location: string;
-  ai_score: number;
-  skills: string[];
-  stage: "new" | "screening" | "interview" | "offer" | "hired";
-  applied_at: string;
-  experience_years: number;
+const SIDEBAR_ITEMS = [
+  { id: "overview", label: "نظرة عامة", icon: LayoutDashboard },
+  { id: "jobs", label: "الوظائف المنشورة", icon: Briefcase },
+  { id: "candidates", label: "المرشحون", icon: Users },
+  { id: "pipeline", label: "خط التوظيف", icon: Target },
+  { id: "analytics", label: "الإحصائيات", icon: BarChart3 },
+  { id: "settings", label: "الإعدادات", icon: Settings },
+];
+
+const MOCK_JOBS = [
+  { id: "1", title: "مطور Full Stack", status: "active", applicants: 34, views: 210, posted: "منذ 3 أيام", location: "الرياض" },
+  { id: "2", title: "مدير تسويق رقمي", status: "active", applicants: 18, views: 145, posted: "منذ أسبوع", location: "جدة" },
+  { id: "3", title: "محلل بيانات", status: "paused", applicants: 9, views: 88, posted: "منذ أسبوعين", location: "الدمام" },
+  { id: "4", title: "مصمم UX", status: "closed", applicants: 27, views: 190, posted: "منذ شهر", location: "دبي" },
+];
+
+const MOCK_CANDIDATES = [
+  { id: "1", name: "أحمد محمد الزهراني", role: "مطور Full Stack", score: 94, status: "interview", location: "الرياض" },
+  { id: "2", name: "سارة عبدالله الحربي", role: "مدير تسويق", score: 88, status: "review", location: "جدة" },
+  { id: "3", name: "خالد عمر الغامدي", role: "محلل بيانات", score: 91, status: "offer", location: "الدمام" },
+  { id: "4", name: "نورة سعد العتيبي", role: "مصمم UX", score: 85, status: "applied", location: "الرياض" },
+  { id: "5", name: "فيصل ناصر الشمري", role: "مطور Backend", score: 79, status: "rejected", location: "دبي" },
+];
+
+const PIPELINE_STAGES = [
+  { id: "applied", label: "متقدمون", color: "var(--color-ink-400)", count: 24 },
+  { id: "review", label: "قيد المراجعة", color: "#d97706", count: 12 },
+  { id: "interview", label: "مقابلة", color: "var(--color-sage-600)", count: 6 },
+  { id: "offer", label: "عرض عمل", color: "#2563eb", count: 3 },
+  { id: "hired", label: "تم التوظيف", color: "#16a34a", count: 2 },
+];
+
+function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, { label: string; bg: string; color: string }> = {
+    active: { label: "نشط", bg: "var(--color-sage-100)", color: "var(--color-sage-700)" },
+    paused: { label: "موقوف", bg: "#fffbeb", color: "#b45309" },
+    closed: { label: "مغلق", bg: "#fef2f2", color: "#dc2626" },
+    applied: { label: "متقدم", bg: "var(--color-cream-200)", color: "var(--color-ink-600)" },
+    review: { label: "مراجعة", bg: "#fffbeb", color: "#b45309" },
+    interview: { label: "مقابلة", bg: "var(--color-sage-100)", color: "var(--color-sage-700)" },
+    offer: { label: "عرض", bg: "#eff6ff", color: "#1d4ed8" },
+    rejected: { label: "مرفوض", bg: "#fef2f2", color: "#dc2626" },
+    hired: { label: "موظّف", bg: "#f0fdf4", color: "#15803d" },
+  };
+  const s = map[status] || map.applied;
+  return <span className="text-xs px-2.5 py-1 rounded-full font-medium" style={{ background: s.bg, color: s.color }}>{s.label}</span>;
 }
 
-const CRM_STAGES = [
-  { id: "new", labelAr: "جديد", labelEn: "New", color: "oklch(0.55 0.01 240)" },
-  { id: "screening", labelAr: "فرز أولي", labelEn: "Screening", color: "oklch(0.60 0.22 255)" },
-  { id: "interview", labelAr: "مقابلة", labelEn: "Interview", color: "oklch(0.62 0.20 220)" },
-  { id: "offer", labelAr: "عرض", labelEn: "Offer", color: "oklch(0.70 0.18 60)" },
-  { id: "hired", labelAr: "تم التوظيف", labelEn: "Hired", color: "oklch(0.65 0.18 145)" },
-];
-
-const MOCK_CANDIDATES: Candidate[] = [
-  { id: "1", name: "أحمد محمد", title: "Senior Frontend Developer", location: "الرياض", ai_score: 94, skills: ["React", "TypeScript", "Node.js"], stage: "new", applied_at: "منذ يوم", experience_years: 6 },
-  { id: "2", name: "سارة عبدالله", title: "UX/UI Designer", location: "دبي", ai_score: 89, skills: ["Figma", "Adobe XD", "CSS"], stage: "screening", applied_at: "منذ يومين", experience_years: 4 },
-  { id: "3", name: "محمد الأحمدي", title: "Backend Developer", location: "جدة", ai_score: 91, skills: ["Python", "Django", "PostgreSQL"], stage: "interview", applied_at: "منذ 3 أيام", experience_years: 5 },
-  { id: "4", name: "نورة الزهراني", title: "Data Analyst", location: "الرياض", ai_score: 86, skills: ["Python", "SQL", "Tableau"], stage: "offer", applied_at: "منذ أسبوع", experience_years: 3 },
-  { id: "5", name: "خالد العمري", title: "DevOps Engineer", location: "الكويت", ai_score: 93, skills: ["Docker", "Kubernetes", "AWS"], stage: "hired", applied_at: "منذ أسبوعين", experience_years: 7 },
-  { id: "6", name: "فاطمة الشمري", title: "Product Manager", location: "دبي", ai_score: 88, skills: ["Agile", "Jira", "Analytics"], stage: "new", applied_at: "منذ ساعات", experience_years: 5 },
-  { id: "7", name: "عمر البلوشي", title: "Mobile Developer", location: "مسقط", ai_score: 85, skills: ["React Native", "Flutter", "iOS"], stage: "screening", applied_at: "منذ يوم", experience_years: 4 },
-  { id: "8", name: "ريم الحربي", title: "Marketing Manager", location: "الرياض", ai_score: 82, skills: ["SEO", "SEM", "Analytics"], stage: "interview", applied_at: "منذ 4 أيام", experience_years: 6 },
-];
-
-export default function CompanyDashboard() {
-  const [lang, setLang] = useState<"ar" | "en">("ar");
-  const [candidates, setCandidates] = useState<Candidate[]>(MOCK_CANDIDATES);
-  const [activeTab, setActiveTab] = useState<"pipeline" | "candidates" | "analytics">("pipeline");
-  const [stats, setStats] = useState({
-    total_candidates: 156,
-    active_jobs: 8,
-    interviews_this_week: 12,
-    hired_this_month: 3,
-  });
-  const isAr = lang === "ar";
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const res = await fetch("https://api.wazafni.net/api/stats");
-        if (res.ok) {
-          const data = await res.json();
-          setStats({
-            total_candidates: data.total_candidates || 156,
-            active_jobs: data.total_jobs || 8,
-            interviews_this_week: 12,
-            hired_this_month: 3,
-          });
-        }
-      } catch {}
-    };
-    fetchData();
-  }, []);
-
-  const getCandidatesByStage = (stage: string) =>
-    candidates.filter((c) => c.stage === stage);
-
-  const moveCandidate = (candidateId: string, newStage: Candidate["stage"]) => {
-    setCandidates((prev) =>
-      prev.map((c) => (c.id === candidateId ? { ...c, stage: newStage } : c))
-    );
-  };
-
-  const getScoreColor = (score: number) => {
-    if (score >= 90) return "oklch(0.65 0.18 145)";
-    if (score >= 80) return "oklch(0.60 0.22 255)";
-    return "oklch(0.70 0.18 60)";
-  };
-
-  const STAT_CARDS = [
-    { value: stats.total_candidates, labelAr: "مرشح في الخط", labelEn: "Candidates in Pipeline", icon: Users, color: "oklch(0.60 0.22 255)" },
-    { value: stats.active_jobs, labelAr: "وظيفة نشطة", labelEn: "Active Jobs", icon: Briefcase, color: "oklch(0.62 0.20 220)" },
-    { value: stats.interviews_this_week, labelAr: "مقابلة هذا الأسبوع", labelEn: "Interviews This Week", icon: Clock, color: "oklch(0.70 0.18 60)" },
-    { value: stats.hired_this_month, labelAr: "توظيف هذا الشهر", labelEn: "Hired This Month", icon: CheckCircle, color: "oklch(0.65 0.18 145)" },
+function OverviewTab() {
+  const stats = [
+    { label: "وظائف نشطة", value: "4", icon: Briefcase, color: "var(--color-sage-600)" },
+    { label: "إجمالي المتقدمين", value: "88", icon: Users, color: "#2563eb" },
+    { label: "مقابلات هذا الأسبوع", value: "6", icon: Clock, color: "#d97706" },
+    { label: "تم التوظيف", value: "2", icon: CheckCircle, color: "#16a34a" },
   ];
-
   return (
-    <div className="min-h-screen" dir={isAr ? "rtl" : "ltr"}>
-      {/* Dashboard Header */}
-      <header className="sticky top-0 z-50 glass border-b border-border/50">
-        <div className="container">
-          <div className="flex items-center justify-between h-14">
-            <div className="flex items-center gap-4">
-              <Link href="/">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-                    <span className="text-primary-foreground font-bold text-xs">و</span>
-                  </div>
-                  <span className="font-bold text-sm">{isAr ? "وظفني" : "Wazafni"}</span>
-                </div>
-              </Link>
-              <span className="text-muted-foreground text-xs hidden sm:block">
-                / {isAr ? "لوحة الشركة" : "Company Dashboard"}
-              </span>
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {stats.map((s, i) => (
+          <div key={i} className="rounded-2xl p-5" style={{ background: "var(--color-card)", border: "1px solid var(--color-border)" }}>
+            <div className="flex items-center justify-between mb-3">
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: `${s.color}15` }}>
+                <s.icon className="w-4 h-4" style={{ color: s.color }} />
+              </div>
+              <TrendingUp className="w-3.5 h-3.5" style={{ color: "var(--color-sage-500)" }} />
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setLang(isAr ? "en" : "ar")}
-                className="text-xs text-muted-foreground hover:text-foreground px-2 py-1 rounded transition-colors"
-              >
-                {isAr ? "EN" : "عربي"}
-              </button>
-              <Button variant="outline" size="sm" className="gap-1.5 border-border/60 text-xs">
-                <Plus className="w-3.5 h-3.5" />
-                {isAr ? "نشر وظيفة" : "Post Job"}
-              </Button>
-              <button className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
-                <Bell className="w-4 h-4" />
-              </button>
-            </div>
+            <div className="text-2xl font-bold mb-1" style={{ color: "var(--color-ink-800)" }}>{s.value}</div>
+            <div className="text-xs" style={{ color: "var(--color-ink-500)" }}>{s.label}</div>
           </div>
-        </div>
-      </header>
-
-      <div className="container py-6">
-        {/* Welcome */}
-        <div className="mb-6">
-          <h1 className="text-xl font-bold text-foreground">
-            {isAr ? "مرحباً، أرامكو السعودية 👋" : "Welcome, Aramco Saudi Arabia 👋"}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isAr ? "لديك 8 وظائف نشطة و 156 مرشح في الخط" : "You have 8 active jobs and 156 candidates in pipeline"}
-          </p>
-        </div>
-
-        {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-          {STAT_CARDS.map((stat, i) => (
-            <div key={i} className="p-4 rounded-xl card-gradient border border-border/50">
-              <div className="flex items-center justify-between mb-2">
-                <stat.icon className="w-4 h-4" style={{ color: stat.color }} />
-                <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground" />
-              </div>
-              <div className="text-2xl font-bold" style={{ color: stat.color }}>
-                {stat.value}
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {isAr ? stat.labelAr : stat.labelEn}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Tabs */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-secondary mb-6 w-fit">
-          {[
-            { id: "pipeline", ar: "خط الأنابيب", en: "Pipeline" },
-            { id: "candidates", ar: "المرشحون", en: "Candidates" },
-            { id: "analytics", ar: "التحليلات", en: "Analytics" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                activeTab === tab.id
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {isAr ? tab.ar : tab.en}
-            </button>
-          ))}
-        </div>
-
-        {/* Pipeline View */}
-        {activeTab === "pipeline" && (
-          <div className="overflow-x-auto pb-4">
-            <div className="flex gap-4 min-w-max">
-              {CRM_STAGES.map((stage) => {
-                const stageCandidates = getCandidatesByStage(stage.id);
-                return (
-                  <div key={stage.id} className="w-64 flex-shrink-0">
-                    <div
-                      className="flex items-center justify-between px-3 py-2 rounded-lg mb-3"
-                      style={{ background: `${stage.color}12`, border: `1px solid ${stage.color}25` }}
-                    >
-                      <span className="text-sm font-medium" style={{ color: stage.color }}>
-                        {isAr ? stage.labelAr : stage.labelEn}
-                      </span>
-                      <span
-                        className="w-5 h-5 rounded-full text-xs flex items-center justify-center font-bold"
-                        style={{ background: stage.color, color: "oklch(0.1 0.01 255)" }}
-                      >
-                        {stageCandidates.length}
-                      </span>
-                    </div>
-                    <div className="space-y-2">
-                      {stageCandidates.map((candidate) => (
-                        <div
-                          key={candidate.id}
-                          className="p-3 rounded-xl card-gradient border border-border/50 hover:border-primary/30 transition-all cursor-pointer group"
-                        >
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center text-sm font-bold text-primary">
-                              {candidate.name.charAt(0)}
-                            </div>
-                            <span
-                              className="text-xs font-bold px-1.5 py-0.5 rounded"
-                              style={{
-                                background: `${getScoreColor(candidate.ai_score)}15`,
-                                color: getScoreColor(candidate.ai_score),
-                                border: `1px solid ${getScoreColor(candidate.ai_score)}30`,
-                              }}
-                            >
-                              {candidate.ai_score}%
-                            </span>
-                          </div>
-                          <p className="font-medium text-xs text-foreground mb-0.5">{candidate.name}</p>
-                          <p className="text-xs text-muted-foreground mb-2">{candidate.title}</p>
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
-                            <MapPin className="w-3 h-3" />
-                            {candidate.location}
-                          </div>
-                          <div className="flex flex-wrap gap-1">
-                            {candidate.skills.slice(0, 2).map((skill) => (
-                              <span key={skill} className="text-xs px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
-                                {skill}
-                              </span>
-                            ))}
-                          </div>
-                          <div className="mt-2 pt-2 border-t border-border/50 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            {CRM_STAGES.filter((s) => s.id !== stage.id).slice(0, 2).map((nextStage) => (
-                              <button
-                                key={nextStage.id}
-                                onClick={() => moveCandidate(candidate.id, nextStage.id as any)}
-                                className="flex-1 text-xs py-1 rounded transition-all hover:opacity-80"
-                                style={{ background: `${nextStage.color}15`, color: nextStage.color }}
-                              >
-                                → {isAr ? nextStage.labelAr : nextStage.labelEn}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                      {stageCandidates.length === 0 && (
-                        <div className="p-4 rounded-xl border border-dashed border-border/40 text-center">
-                          <p className="text-xs text-muted-foreground">{isAr ? "لا يوجد مرشحون" : "No candidates"}</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Candidates List */}
-        {activeTab === "candidates" && (
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-2xl p-5" style={{ background: "var(--color-card)", border: "1px solid var(--color-border)" }}>
+          <h3 className="font-semibold mb-4 flex items-center gap-2" style={{ color: "var(--color-ink-800)" }}>
+            <Sparkles className="w-4 h-4" style={{ color: "var(--color-sage-600)" }} />أفضل المرشحين
+          </h3>
           <div className="space-y-3">
-            {candidates.map((candidate) => (
-              <div key={candidate.id} className="p-4 rounded-xl card-gradient border border-border/50 hover:border-primary/30 transition-all">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center text-base font-bold text-primary flex-shrink-0">
-                    {candidate.name.charAt(0)}
+            {MOCK_CANDIDATES.slice(0, 3).map(c => (
+              <div key={c.id} className="flex items-center justify-between py-2" style={{ borderBottom: "1px solid var(--color-border)" }}>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold"
+                    style={{ background: "var(--color-cream-200)", color: "var(--color-ink-600)" }}>{c.name[0]}</div>
+                  <div>
+                    <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>{c.name}</p>
+                    <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>{c.role}</p>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="font-semibold text-sm">{candidate.name}</span>
-                      <span
-                        className="text-xs px-2 py-0.5 rounded-full font-medium"
-                        style={{ background: `${getScoreColor(candidate.ai_score)}15`, color: getScoreColor(candidate.ai_score) }}
-                      >
-                        AI {candidate.ai_score}%
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{candidate.title} · {candidate.location}</p>
-                  </div>
-                  <div className="hidden sm:flex items-center gap-2">
-                    {CRM_STAGES.find((s) => s.id === candidate.stage) && (
-                      <span
-                        className="text-xs px-2.5 py-1 rounded-full"
-                        style={{
-                          background: `${CRM_STAGES.find((s) => s.id === candidate.stage)!.color}15`,
-                          color: CRM_STAGES.find((s) => s.id === candidate.stage)!.color,
-                        }}
-                      >
-                        {isAr ? CRM_STAGES.find((s) => s.id === candidate.stage)!.labelAr : CRM_STAGES.find((s) => s.id === candidate.stage)!.labelEn}
-                      </span>
-                    )}
-                    <Button variant="outline" size="sm" className="border-border/60 text-xs gap-1">
-                      <Eye className="w-3 h-3" />
-                      {isAr ? "عرض" : "View"}
-                    </Button>
-                    <Button size="sm" className="bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground border border-primary/30 text-xs gap-1 transition-all">
-                      <MessageSquare className="w-3 h-3" />
-                      {isAr ? "تواصل" : "Contact"}
-                    </Button>
-                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold px-2 py-1 rounded-lg" style={{ background: "var(--color-sage-100)", color: "var(--color-sage-700)" }}>{c.score}%</span>
+                  <StatusBadge status={c.status} />
                 </div>
               </div>
             ))}
           </div>
-        )}
-
-        {/* Analytics */}
-        {activeTab === "analytics" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="p-5 rounded-xl card-gradient border border-border/50">
-              <h3 className="font-semibold text-sm mb-4 flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-primary" />
-                {isAr ? "توزيع خط الأنابيب" : "Pipeline Distribution"}
-              </h3>
-              <div className="space-y-3">
-                {CRM_STAGES.map((stage) => {
-                  const count = getCandidatesByStage(stage.id).length;
-                  const pct = Math.round((count / candidates.length) * 100);
-                  return (
-                    <div key={stage.id}>
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="text-muted-foreground">{isAr ? stage.labelAr : stage.labelEn}</span>
-                        <span className="font-medium">{count}</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-secondary overflow-hidden">
-                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: stage.color }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="p-5 rounded-xl card-gradient border border-border/50">
-              <h3 className="font-semibold text-sm mb-4 flex items-center gap-2">
-                <Brain className="w-4 h-4 text-primary" />
-                {isAr ? "توزيع نقاط AI" : "AI Score Distribution"}
-              </h3>
-              <div className="space-y-3">
-                {[
-                  { label: isAr ? "ممتاز (90-100%)" : "Excellent (90-100%)", min: 90, max: 100, color: "oklch(0.65 0.18 145)" },
-                  { label: isAr ? "جيد جداً (80-89%)" : "Very Good (80-89%)", min: 80, max: 89, color: "oklch(0.60 0.22 255)" },
-                  { label: isAr ? "جيد (70-79%)" : "Good (70-79%)", min: 70, max: 79, color: "oklch(0.70 0.18 60)" },
-                ].map((range) => {
-                  const count = candidates.filter((c) => c.ai_score >= range.min && c.ai_score <= range.max).length;
-                  const pct = Math.round((count / candidates.length) * 100);
-                  return (
-                    <div key={range.label}>
-                      <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="text-muted-foreground">{range.label}</span>
-                        <span className="font-medium">{count}</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-secondary overflow-hidden">
-                        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: range.color }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="md:col-span-2 p-5 rounded-xl"
-              style={{ background: "oklch(0.70 0.18 60 / 0.08)", border: "1px solid oklch(0.70 0.18 60 / 0.3)" }}>
-              <div className="flex items-center gap-3">
-                <Crown className="w-8 h-8" style={{ color: "oklch(0.70 0.18 60)" }} />
-                <div className="flex-1">
-                  <p className="font-semibold text-sm">
-                    {isAr ? "ترقّ إلى خطة Pro للحصول على تحليلات متقدمة" : "Upgrade to Pro for Advanced Analytics"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {isAr ? "تقارير مفصّلة، مقارنة بالسوق، وتوقعات AI" : "Detailed reports, market benchmarks, and AI predictions"}
-                  </p>
+        </div>
+        <div className="rounded-2xl p-5" style={{ background: "var(--color-card)", border: "1px solid var(--color-border)" }}>
+          <h3 className="font-semibold mb-4 flex items-center gap-2" style={{ color: "var(--color-ink-800)" }}>
+            <Target className="w-4 h-4" style={{ color: "#2563eb" }} />خط التوظيف
+          </h3>
+          <div className="space-y-3">
+            {PIPELINE_STAGES.map(stage => (
+              <div key={stage.id} className="flex items-center gap-3">
+                <div className="w-24 text-xs" style={{ color: "var(--color-ink-600)" }}>{stage.label}</div>
+                <div className="flex-1 rounded-full h-2" style={{ background: "var(--color-cream-200)" }}>
+                  <div className="h-2 rounded-full" style={{ width: `${(stage.count / 24) * 100}%`, background: stage.color }} />
                 </div>
-                <Link href="/pricing">
-                  <Button size="sm" style={{ background: "oklch(0.70 0.18 60)", color: "oklch(0.1 0.01 60)" }}>
-                    {isAr ? "ترقية الآن" : "Upgrade Now"}
-                  </Button>
-                </Link>
+                <div className="w-6 text-xs font-bold text-right" style={{ color: "var(--color-ink-700)" }}>{stage.count}</div>
               </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JobsTab() {
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="font-semibold" style={{ color: "var(--color-ink-800)" }}>الوظائف المنشورة</h3>
+        <button className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium"
+          style={{ background: "var(--color-sage-600)", color: "white" }}>
+          <Plus className="w-4 h-4" />نشر وظيفة جديدة
+        </button>
+      </div>
+      <div className="rounded-2xl overflow-hidden" style={{ border: "1px solid var(--color-border)" }}>
+        <table className="w-full">
+          <thead>
+            <tr style={{ background: "var(--color-cream-50)", borderBottom: "1px solid var(--color-border)" }}>
+              {["الوظيفة", "الحالة", "المتقدمون", "المشاهدات", "تاريخ النشر", "إجراءات"].map(h => (
+                <th key={h} className="text-right px-4 py-3 text-xs font-semibold" style={{ color: "var(--color-ink-600)" }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {MOCK_JOBS.map((job, i) => (
+              <tr key={job.id} style={{ borderBottom: i < MOCK_JOBS.length - 1 ? "1px solid var(--color-border)" : "none", background: "var(--color-card)" }}>
+                <td className="px-4 py-3">
+                  <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>{job.title}</p>
+                  <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>{job.location}</p>
+                </td>
+                <td className="px-4 py-3"><StatusBadge status={job.status} /></td>
+                <td className="px-4 py-3 text-sm font-medium" style={{ color: "var(--color-ink-700)" }}>{job.applicants}</td>
+                <td className="px-4 py-3 text-sm" style={{ color: "var(--color-ink-500)" }}>{job.views}</td>
+                <td className="px-4 py-3 text-xs" style={{ color: "var(--color-ink-400)" }}>{job.posted}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-1">
+                    <button className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "var(--color-cream-100)" }}><Eye className="w-3.5 h-3.5" style={{ color: "var(--color-ink-500)" }} /></button>
+                    <button className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "var(--color-cream-100)" }}><Edit className="w-3.5 h-3.5" style={{ color: "var(--color-ink-500)" }} /></button>
+                    <button className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "#fef2f2" }}><Trash2 className="w-3.5 h-3.5" style={{ color: "#dc2626" }} /></button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function CandidatesTab() {
+  const [search, setSearch] = useState("");
+  const filtered = MOCK_CANDIDATES.filter(c => c.name.includes(search) || c.role.includes(search));
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="font-semibold" style={{ color: "var(--color-ink-800)" }}>المرشحون</h3>
+        <div className="relative">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: "var(--color-ink-400)" }} />
+          <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن مرشح..."
+            className="pr-9 pl-4 py-2 rounded-xl text-sm outline-none"
+            style={{ background: "var(--color-cream-50)", border: "1px solid var(--color-border)", color: "var(--color-ink-800)", width: "220px" }} />
+        </div>
+      </div>
+      <div className="space-y-3">
+        {filtered.map(c => (
+          <div key={c.id} className="rounded-2xl p-4 flex items-center justify-between"
+            style={{ background: "var(--color-card)", border: "1px solid var(--color-border)" }}>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold"
+                style={{ background: "var(--color-cream-200)", color: "var(--color-ink-600)" }}>{c.name[0]}</div>
+              <div>
+                <p className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>{c.name}</p>
+                <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>{c.role} · {c.location}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg"
+                style={{ background: "var(--color-sage-100)", color: "var(--color-sage-700)" }}>
+                <Sparkles className="w-3 h-3" />{c.score}%
+              </span>
+              <StatusBadge status={c.status} />
+              <button className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg"
+                style={{ background: "var(--color-cream-100)", color: "var(--color-ink-600)", border: "1px solid var(--color-border)" }}>
+                عرض <ChevronRight className="w-3 h-3" />
+              </button>
             </div>
           </div>
-        )}
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PipelineTab() {
+  return (
+    <div>
+      <h3 className="font-semibold mb-4" style={{ color: "var(--color-ink-800)" }}>خط التوظيف</h3>
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        {PIPELINE_STAGES.map(stage => (
+          <div key={stage.id} className="rounded-2xl p-4" style={{ background: "var(--color-cream-50)", border: "1px solid var(--color-border)" }}>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-semibold" style={{ color: "var(--color-ink-700)" }}>{stage.label}</span>
+              <span className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
+                style={{ background: stage.color, color: "white" }}>{stage.count}</span>
+            </div>
+            <div className="space-y-2">
+              {MOCK_CANDIDATES.filter(c => c.status === stage.id).slice(0, 2).map(c => (
+                <div key={c.id} className="rounded-xl p-3" style={{ background: "var(--color-card)", border: "1px solid var(--color-border)" }}>
+                  <p className="text-xs font-medium mb-0.5" style={{ color: "var(--color-ink-800)" }}>{c.name}</p>
+                  <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>{c.role}</p>
+                  <div className="flex items-center gap-1 mt-1.5">
+                    <Sparkles className="w-3 h-3" style={{ color: "var(--color-sage-500)" }} />
+                    <span className="text-xs font-medium" style={{ color: "var(--color-sage-600)" }}>{c.score}%</span>
+                  </div>
+                </div>
+              ))}
+              {stage.count > 2 && (
+                <p className="text-xs text-center py-1" style={{ color: "var(--color-ink-400)" }}>+{stage.count - 2} آخرين</p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function CompanyDashboard() {
+  const { isAuthenticated, user } = useAuth();
+  const [activeTab, setActiveTab] = useState("overview");
+  const [apiStats, setApiStats] = useState<any>(null);
+
+  useEffect(() => {
+    fetch("https://api.wazafni.net/api/stats")
+      .then(r => r.json())
+      .then(d => setApiStats(d))
+      .catch(() => {});
+  }, []);
+
+  if (!isAuthenticated) {
+    return (
+      <div dir="rtl" style={{ background: "var(--color-background)", minHeight: "100vh" }}>
+        <Navbar />
+        <div className="container py-20 text-center">
+          <Building2 className="w-12 h-12 mx-auto mb-4" style={{ color: "var(--color-ink-300)" }} />
+          <h2 className="text-xl font-bold mb-2" style={{ color: "var(--color-ink-800)" }}>يتطلب تسجيل الدخول</h2>
+          <p className="text-sm mb-6" style={{ color: "var(--color-ink-500)" }}>سجّل دخولك للوصول للوحة تحكم الشركة</p>
+          <a href={getLoginUrl()} className="px-6 py-3 rounded-xl text-sm font-semibold"
+            style={{ background: "var(--color-sage-600)", color: "white" }}>تسجيل الدخول</a>
+        </div>
+      </div>
+    );
+  }
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case "overview": return <OverviewTab />;
+      case "jobs": return <JobsTab />;
+      case "candidates": return <CandidatesTab />;
+      case "pipeline": return <PipelineTab />;
+      default: return (
+        <div className="rounded-2xl p-8 text-center" style={{ background: "var(--color-card)", border: "1px solid var(--color-border)" }}>
+          <Settings className="w-10 h-10 mx-auto mb-3" style={{ color: "var(--color-ink-300)" }} />
+          <p style={{ color: "var(--color-ink-500)" }}>قريباً</p>
+        </div>
+      );
+    }
+  };
+
+  return (
+    <div dir="rtl" style={{ background: "var(--color-background)", minHeight: "100vh" }}>
+      <Navbar />
+      <div className="container py-6">
+        <div className="flex gap-6">
+          {/* Sidebar */}
+          <aside className="w-56 flex-shrink-0 hidden lg:block">
+            <div className="rounded-2xl p-4 sticky top-6" style={{ background: "var(--color-card)", border: "1px solid var(--color-border)" }}>
+              <div className="flex items-center gap-3 mb-5 pb-4" style={{ borderBottom: "1px solid var(--color-border)" }}>
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center text-base font-bold"
+                  style={{ background: "var(--color-cream-200)", color: "var(--color-ink-600)" }}>
+                  {user?.name?.[0] || "ش"}
+                </div>
+                <div>
+                  <p className="text-sm font-semibold" style={{ color: "var(--color-ink-800)" }}>{user?.name || "الشركة"}</p>
+                  <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>حساب شركة</p>
+                </div>
+              </div>
+              <nav className="space-y-1">
+                {SIDEBAR_ITEMS.map(item => (
+                  <button key={item.id} onClick={() => setActiveTab(item.id)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm transition-all text-right"
+                    style={{ background: activeTab === item.id ? "var(--color-sage-100)" : "transparent", color: activeTab === item.id ? "var(--color-sage-700)" : "var(--color-ink-600)", fontWeight: activeTab === item.id ? "600" : "400" }}>
+                    <item.icon className="w-4 h-4" />{item.label}
+                  </button>
+                ))}
+              </nav>
+            </div>
+          </aside>
+          {/* Mobile Tabs */}
+          <div className="lg:hidden w-full mb-4">
+            <div className="flex gap-2 overflow-x-auto pb-2">
+              {SIDEBAR_ITEMS.map(item => (
+                <button key={item.id} onClick={() => setActiveTab(item.id)}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap flex-shrink-0"
+                  style={{ background: activeTab === item.id ? "var(--color-sage-600)" : "var(--color-card)", color: activeTab === item.id ? "white" : "var(--color-ink-600)", border: `1px solid ${activeTab === item.id ? "var(--color-sage-600)" : "var(--color-border)"}` }}>
+                  <item.icon className="w-3.5 h-3.5" />{item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* Content */}
+          <main className="flex-1 min-w-0">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-lg font-bold" style={{ color: "var(--color-ink-800)" }}>
+                {SIDEBAR_ITEMS.find(i => i.id === activeTab)?.label}
+              </h2>
+            </div>
+            {renderContent()}
+          </main>
+        </div>
       </div>
     </div>
   );

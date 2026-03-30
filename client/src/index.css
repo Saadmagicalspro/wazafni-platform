@@ -1,211 +1,228 @@
-/*
- * Wazafni SaaS Platform — Design System
- * Dark Navy + Blue Accent + Arabic RTL
- * Font: IBM Plex Sans Arabic (AR) + Inter (EN)
- */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
 @import "tailwindcss";
-@import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* ─── Minimal Zen Design System ─────────────────────────────────────────────── */
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
+  /* Cream & Green Palette (OKLCH) */
+  --color-cream-50:  oklch(0.99 0.005 90);
+  --color-cream-100: oklch(0.97 0.010 85);
+  --color-cream-200: oklch(0.94 0.015 80);
+  --color-cream-300: oklch(0.90 0.018 78);
+  --color-cream-400: oklch(0.82 0.020 75);
+  --color-cream-500: oklch(0.74 0.025 72);
+
+  --color-sage-50:   oklch(0.97 0.018 145);
+  --color-sage-100:  oklch(0.93 0.040 148);
+  --color-sage-200:  oklch(0.87 0.065 150);
+  --color-sage-300:  oklch(0.78 0.090 152);
+  --color-sage-400:  oklch(0.68 0.110 153);
+  --color-sage-500:  oklch(0.58 0.130 154);
+  --color-sage-600:  oklch(0.50 0.120 154);
+  --color-sage-700:  oklch(0.42 0.105 154);
+  --color-sage-800:  oklch(0.34 0.085 154);
+  --color-sage-900:  oklch(0.26 0.065 154);
+
+  --color-ink-50:    oklch(0.96 0.005 240);
+  --color-ink-100:   oklch(0.90 0.008 240);
+  --color-ink-200:   oklch(0.80 0.012 240);
+  --color-ink-300:   oklch(0.65 0.015 240);
+  --color-ink-400:   oklch(0.50 0.018 240);
+  --color-ink-500:   oklch(0.38 0.020 240);
+  --color-ink-600:   oklch(0.28 0.018 240);
+  --color-ink-700:   oklch(0.20 0.015 240);
+  --color-ink-800:   oklch(0.14 0.010 240);
+  --color-ink-900:   oklch(0.09 0.008 240);
+
+  --color-amber-400: oklch(0.78 0.140 65);
+  --color-amber-500: oklch(0.70 0.155 60);
+
+  /* Semantic tokens */
+  --color-background: var(--color-cream-50);
+  --color-foreground: var(--color-ink-800);
+  --color-card: oklch(1.00 0.000 0);
+  --color-card-foreground: var(--color-ink-700);
+  --color-border: var(--color-cream-300);
+  --color-muted: var(--color-cream-200);
+  --color-muted-foreground: var(--color-ink-400);
+  --color-primary: var(--color-sage-600);
+  --color-primary-foreground: oklch(1.00 0.000 0);
+  --color-secondary: var(--color-cream-200);
+  --color-secondary-foreground: var(--color-ink-700);
+  --color-accent: var(--color-sage-100);
+  --color-accent-foreground: var(--color-sage-800);
+  --color-destructive: oklch(0.60 0.20 25);
+  --color-ring: var(--color-sage-400);
+  --color-popover: oklch(1.00 0.000 0);
+  --color-popover-foreground: var(--color-ink-800);
+
+  /* Typography */
+  --font-sans: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  /* Spacing & Radius */
+  --radius: 0.625rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px oklch(0.14 0.010 240 / 0.06);
+  --shadow-sm: 0 1px 3px oklch(0.14 0.010 240 / 0.08), 0 1px 2px oklch(0.14 0.010 240 / 0.06);
+  --shadow-md: 0 4px 6px oklch(0.14 0.010 240 / 0.07), 0 2px 4px oklch(0.14 0.010 240 / 0.06);
+  --shadow-lg: 0 10px 15px oklch(0.14 0.010 240 / 0.08), 0 4px 6px oklch(0.14 0.010 240 / 0.05);
+  --shadow-xl: 0 20px 25px oklch(0.14 0.010 240 / 0.10), 0 8px 10px oklch(0.14 0.010 240 / 0.06);
 }
 
-:root {
-  --radius: 0.625rem;
-  /* Dark Navy Background */
-  --background: oklch(0.11 0.015 245);
-  --foreground: oklch(0.95 0.005 240);
-  /* Cards */
-  --card: oklch(0.15 0.012 245);
-  --card-foreground: oklch(0.95 0.005 240);
-  --popover: oklch(0.15 0.012 245);
-  --popover-foreground: oklch(0.95 0.005 240);
-  /* Primary: Blue */
-  --primary: oklch(0.60 0.22 255);
-  --primary-foreground: oklch(0.98 0.005 240);
-  /* Secondary */
-  --secondary: oklch(0.20 0.015 245);
-  --secondary-foreground: oklch(0.80 0.008 240);
-  /* Muted */
-  --muted: oklch(0.18 0.010 245);
-  --muted-foreground: oklch(0.55 0.012 245);
-  /* Accent: Cyan-Blue */
-  --accent: oklch(0.62 0.20 220);
-  --accent-foreground: oklch(0.98 0.005 240);
-  /* Destructive */
-  --destructive: oklch(0.65 0.22 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  /* Border */
-  --border: oklch(0.22 0.012 245);
-  --input: oklch(0.20 0.012 245);
-  --ring: oklch(0.60 0.22 255);
-}
+/* ─── Base Layer ─────────────────────────────────────────────────────────────── */
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+  *, *::before, *::after {
+    box-sizing: border-box;
+    border-color: var(--color-border);
   }
+
+  html {
+    direction: rtl;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-background text-foreground;
-    font-family: 'IBM Plex Sans Arabic', 'Inter', sans-serif;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    min-height: 100vh;
   }
+
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'IBM Plex Sans Arabic', 'Inter', sans-serif;
-    font-weight: 700;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--color-ink-800);
   }
-  code, pre, .mono {
-    font-family: 'JetBrains Mono', monospace;
-    direction: ltr;
-    unicode-bidi: embed;
+
+  a {
+    color: inherit;
+    text-decoration: none;
   }
-  /* LTR for English content */
-  [lang="en"], .ltr {
-    direction: ltr;
-    font-family: 'Inter', sans-serif;
+
+  input, textarea, select, button {
+    font-family: var(--font-sans);
   }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--color-cream-100); }
+  ::-webkit-scrollbar-thumb { background: var(--color-cream-400); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-sage-400); }
 }
 
-@layer components {
+/* ─── Utilities ──────────────────────────────────────────────────────────────── */
+
+@layer utilities {
   .container {
     width: 100%;
-    margin-left: auto;
-    margin-right: auto;
-    padding-left: 1rem;
-    padding-right: 1rem;
+    max-width: 1280px;
+    margin-inline: auto;
+    padding-inline: 1.5rem;
   }
-  .flex {
-    min-height: 0;
-    min-width: 0;
-  }
+
   @media (min-width: 640px) {
-    .container {
-      padding-left: 1.5rem;
-      padding-right: 1.5rem;
-    }
+    .container { padding-inline: 2rem; }
   }
+
   @media (min-width: 1024px) {
-    .container {
-      padding-left: 2rem;
-      padding-right: 2rem;
-      max-width: 1200px;
-    }
+    .container { padding-inline: 3rem; }
+  }
+
+  /* Flex defaults */
+  .flex { min-width: 0; min-height: 0; }
+
+  /* Text balance */
+  .text-balance { text-wrap: balance; }
+
+  /* Zen card */
+  .zen-card {
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  .zen-card:hover {
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+  }
+
+  /* Tag pill */
+  .zen-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--radius-full);
+    font-size: 0.75rem;
+    font-weight: 500;
+    background: var(--color-accent);
+    color: var(--color-accent-foreground);
+    border: 1px solid var(--color-sage-200);
+  }
+
+  /* Section spacing */
+  .section { padding-block: 5rem; }
+  .section-sm { padding-block: 3rem; }
+
+  /* Divider */
+  .zen-divider {
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--color-border), transparent);
+  }
+
+  /* Fade animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .animate-fade-up { animation: fadeUp 0.5s ease forwards; }
+  .animate-fade-in { animation: fadeIn 0.4s ease forwards; }
+  .animate-pulse-dot { animation: pulse-dot 2s ease-in-out infinite; }
+
+  /* Stagger delays */
+  .delay-100 { animation-delay: 0.1s; }
+  .delay-200 { animation-delay: 0.2s; }
+  .delay-300 { animation-delay: 0.3s; }
+  .delay-400 { animation-delay: 0.4s; }
+  .delay-500 { animation-delay: 0.5s; }
+
+  /* Gradient text */
+  .text-gradient {
+    background: linear-gradient(135deg, var(--color-sage-600), var(--color-sage-400));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Subtle pattern bg */
+  .bg-pattern {
+    background-image: radial-gradient(circle at 1px 1px, var(--color-cream-300) 1px, transparent 0);
+    background-size: 24px 24px;
   }
 }
-
-/* Gradient backgrounds */
-.hero-gradient {
-  background: radial-gradient(ellipse 80% 60% at 50% -10%, oklch(0.60 0.22 255 / 0.25), transparent),
-              radial-gradient(ellipse 60% 40% at 80% 50%, oklch(0.62 0.20 220 / 0.12), transparent),
-              oklch(0.11 0.015 245);
-}
-
-.card-gradient {
-  background: linear-gradient(135deg, oklch(0.17 0.015 245), oklch(0.14 0.012 245));
-}
-
-/* Grid background pattern */
-.grid-bg {
-  background-image: 
-    linear-gradient(oklch(0.22 0.012 245 / 0.4) 1px, transparent 1px),
-    linear-gradient(90deg, oklch(0.22 0.012 245 / 0.4) 1px, transparent 1px);
-  background-size: 50px 50px;
-}
-
-/* Glow effects */
-.glow-blue {
-  box-shadow: 0 0 30px oklch(0.60 0.22 255 / 0.3);
-}
-.glow-cyan {
-  box-shadow: 0 0 20px oklch(0.62 0.20 220 / 0.25);
-}
-
-/* Pulse animation */
-@keyframes pulse-blue {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 oklch(0.60 0.22 255 / 0.4); }
-  50% { opacity: 0.8; box-shadow: 0 0 0 8px oklch(0.60 0.22 255 / 0); }
-}
-.pulse-blue {
-  animation: pulse-blue 2s ease-in-out infinite;
-}
-
-/* Fade in animations */
-@keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(24px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.fade-in-up {
-  animation: fade-in-up 0.6s ease-out forwards;
-}
-.fade-in {
-  animation: fade-in 0.5s ease-out forwards;
-}
-
-/* Stagger delays */
-.delay-100 { animation-delay: 0.1s; }
-.delay-200 { animation-delay: 0.2s; }
-.delay-300 { animation-delay: 0.3s; }
-.delay-400 { animation-delay: 0.4s; }
-.delay-500 { animation-delay: 0.5s; }
-.delay-600 { animation-delay: 0.6s; }
-.delay-700 { animation-delay: 0.7s; }
-.delay-800 { animation-delay: 0.8s; }
-
-/* Glassmorphism */
-.glass {
-  background: oklch(0.15 0.012 245 / 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid oklch(0.25 0.012 245 / 0.5);
-}
-
-/* Badge styles */
-.badge-blue {
-  background: oklch(0.60 0.22 255 / 0.15);
-  color: oklch(0.75 0.18 255);
-  border: 1px solid oklch(0.60 0.22 255 / 0.3);
-}
-.badge-green {
-  background: oklch(0.65 0.18 145 / 0.15);
-  color: oklch(0.70 0.18 145);
-  border: 1px solid oklch(0.65 0.18 145 / 0.3);
-}
-.badge-orange {
-  background: oklch(0.70 0.18 60 / 0.15);
-  color: oklch(0.75 0.18 60);
-  border: 1px solid oklch(0.70 0.18 60 / 0.3);
-}
-
-/* Scrollbar */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: oklch(0.13 0.012 245); }
-::-webkit-scrollbar-thumb { background: oklch(0.28 0.015 245); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: oklch(0.35 0.015 245); }

@@ -42,7 +42,7 @@ export default function JobDetail() {
 
   return (
     <div className="min-h-screen" dir={isAr ? "rtl" : "ltr"}>
-      <Navbar lang={lang} onLangToggle={() => setLang(isAr ? "en" : "ar")} />
+      <Navbar />
 
       <div className="container py-8">
         {/* Back */}
@@ -195,7 +195,7 @@ export default function JobDetail() {
         </div>
       </div>
 
-      <Footer lang={lang} />
+      <Footer />
     </div>
   );
 }

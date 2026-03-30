@@ -1,54 +1,86 @@
-# Wazafni SaaS Platform — TODO
+# Wazafni Unified Platform — TODO
 
-## المرحلة 1: Landing Page + Navigation
-- [x] تصميم Navbar (Logo + Jobs + Companies + CV Analyzer + Pricing + Sign In + Get Started Free + عربي/English)
-- [x] Hero Section مع إحصائيات
-- [x] Featured Jobs Section
-- [x] Why Wazafni Section (GCC Coverage + One-Click Apply + Verified Companies + AI CV Analyzer)
-- [x] How It Works Section
-- [x] Pricing Section
-- [x] Footer
-
-## المرحلة 2: Jobs Board
-- [x] صفحة /jobs — قائمة الوظائف مع فلترة
-- [x] فلترة الوظائف (دولة + تخصص + نوع عمل + راتب)
-- [x] بطاقة وظيفة مع تفاصيل كاملة
-- [x] صفحة تفاصيل وظيفة /jobs/:id
-
-## المرحلة 3: CV Upload + AI Analysis
-- [x] صفحة /cv-analyzer
-- [x] نموذج رفع CV مع AI Score + Skills + Matches
-- [x] عرض نتائج تفصيلية
-
-## المرحلة 4: Pricing + Subscriptions
-- [x] صفحة /pricing
-- [x] عرض 4 خطط (Free / Starter 299 / Growth 799 / Pro 1999 ر.س)
-- [x] FAQ section
-
-## المرحلة 5: Company Dashboard
-- [x] صفحة /company/dashboard
-- [x] عرض المرشحين المطابقين مع CRM Pipeline
-- [x] Analytics + Stats
-
-## المرحلة 6: Candidate Dashboard
-- [x] صفحة /candidate/dashboard
-- [x] AI Score + Skills Analysis
-- [x] Top Matches + Application Status
-
-## المرحلة 7: Database Schema + Backend
-- [x] Drizzle schema (7 tables: users, candidates, companies, jobs, applications, cv_analyses, subscriptions)
-- [x] db.ts helpers لجميع الجداول
-- [x] tRPC procedures (platform, jobs, applications, candidate, company)
-- [x] DB migration pushed بنجاح
+## Phase 1: Foundation (Completed)
+- [x] Basic Navbar + Footer
+- [x] Hero Section + Featured Jobs (mock data)
+- [x] Jobs Board + Job Detail
+- [x] CV Analyzer page
+- [x] Pricing page (4 plans)
+- [x] Company Dashboard (mock)
+- [x] Candidate Dashboard (mock)
+- [x] Drizzle schema (7 tables) + migration
+- [x] tRPC procedures (basic)
 - [x] Vitest tests (11 passing)
+- [x] RTL + i18n + Responsive
 
-## المرحلة 8: ثنائي اللغة + جودة
-- [x] i18n عربي/إنجليزي كامل في جميع الصفحات
-- [x] RTL support
-- [x] Responsive design (Mobile + Tablet + Desktop)
+## Phase 2: Unified Integration (Completed)
 
-## المرحلة 9: القادم
-- [ ] Admin dashboard page
-- [ ] Payment integration (Stripe)
-- [ ] Real CV upload to S3 + AI analysis endpoint
-- [ ] SEO meta tags
+### Design System (Minimal Zen)
+- [x] Global CSS variables: cream/green OKLCH tokens
+- [x] IBM Plex Sans Arabic font integration
+- [x] Consistent spacing, radius, shadow tokens
+- [x] Light mode default
+
+### Unified Navbar (Accordion Dropdowns)
+- [x] For Job Seekers dropdown: Browse Jobs / AI Jobs / CV Analyzer / CV Builder / Dashboard / Alerts
+- [x] For Companies dropdown: Post Job / Search Candidates / AI Filter / CRM / Company Page / Pricing / Reports
+- [x] Market Insights dropdown: Statistics / Salary Guide / Skills / Articles
+- [x] Pricing link
+- [x] Mobile hamburger navigation
+- [x] Auth state: Login / Register / User menu
+
+### Footer
+- [x] 5-column footer with real links
+- [x] Social media links
+- [x] App store links placeholder
+
+### Landing Page (Real Data)
+- [x] Hero with real job search (Supabase)
+- [x] Stats bar from Supabase (real counts)
+- [x] Featured jobs from Supabase
+- [x] CV Analyzer promo section
+- [x] Companies section (real data)
+- [x] Market insights teaser
+- [x] CTA section
+
+### Supabase Integration
+- [x] Supabase client config (anon key)
+- [x] tRPC: getJobs (real Supabase data)
+- [x] tRPC: getStats (real counts)
+- [x] tRPC: getCandidates
+- [x] tRPC: getCompanies
+- [x] tRPC: getMatches
+- [x] tRPC: createJob
+- [x] tRPC: uploadCV + AI analysis via LLM
+- [x] tRPC: subscribe (plans)
+
+### Job Seeker Pages
+- [x] Jobs Board with real Supabase data + filters
+- [x] Job Detail page (real data)
+- [x] CV Analyzer (real upload + AI score)
+- [x] Candidate Dashboard (real matches + applications)
+
+### Company Pages
+- [x] Company Dashboard (real stats from Supabase)
+- [x] Post Job form (saves to Supabase)
+- [x] Candidates Search (AI filter)
+- [x] CRM Pipeline (kanban)
+- [x] Subscription management
+
+### General Pages
+- [x] Market Insights (salary guide + trends + countries + sectors)
+- [x] Pricing page (Candidate + Company plans with FAQ)
+
+### Tests & Deployment
+- [x] 14 Vitest tests passing (3 test files)
+- [x] App.tsx routes for all 9 pages
+- [x] ThemeProvider set to light mode
+
+## Phase 3: Upcoming
+- [ ] Login / Register pages (Supabase Auth)
+- [ ] CV Builder (edit + improve)
+- [ ] Job alerts settings
+- [ ] Company Profile page
+- [ ] About / Contact pages
+- [ ] Stripe payment integration
+- [ ] DNS: app.wazafni.net subdomain setup

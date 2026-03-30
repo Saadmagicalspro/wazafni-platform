@@ -1,340 +1,234 @@
 import { useState, useEffect } from "react";
-import { Link, useSearch } from "wouter";
+import { Link } from "wouter";
 import {
-  Search, MapPin, Briefcase, Filter, ChevronDown, X,
-  Clock, DollarSign, Building2, Star, ArrowLeft, Loader2
+  Search, MapPin, Briefcase, Clock, Filter, X,
+  ArrowUpRight, BookmarkPlus, CheckCircle, Sparkles,
+  SlidersHorizontal, Building2
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { trpc } from "@/lib/trpc";
 
-interface Job {
-  id: string;
-  title: string;
-  company: string;
-  location: string;
-  type: string;
-  salary?: string;
-  posted_at?: string;
-  ai_score?: number;
-  description?: string;
-  category?: string;
-  country?: string;
+const JOB_TYPES = ["الكل", "دوام كامل", "دوام جزئي", "عن بُعد", "عقد", "تدريب"];
+const LOCATIONS = ["كل المناطق", "الرياض", "جدة", "الدمام", "دبي", "أبوظبي", "الكويت", "البحرين", "عمان", "قطر"];
+const SECTORS = ["كل القطاعات", "تقنية المعلومات", "المالية", "الصحة", "التعليم", "التسويق", "الهندسة", "المبيعات"];
+
+function JobCard({ job, index }: { job: any; index: number }) {
+  const [saved, setSaved] = useState(false);
+  return (
+    <div
+      className="rounded-2xl p-5 transition-all"
+      style={{ background: "var(--color-card)", border: "1px solid var(--color-border)", cursor: "pointer" }}
+      onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = "var(--color-sage-300)"; (e.currentTarget as HTMLElement).style.boxShadow = "var(--shadow-md)"; }}
+      onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = "var(--color-border)"; (e.currentTarget as HTMLElement).style.boxShadow = "none"; }}
+    >
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center text-base font-bold flex-shrink-0"
+            style={{ background: "var(--color-cream-200)", color: "var(--color-ink-600)" }}>
+            {(job.company_name || job.company || "?")[0]}
+          </div>
+          <div>
+            <h3 className="font-semibold text-sm leading-snug mb-0.5" style={{ color: "var(--color-ink-800)" }}>
+              {job.title_ar || job.title || "وظيفة"}
+            </h3>
+            <p className="text-xs" style={{ color: "var(--color-ink-500)" }}>
+              {job.company_name || job.company || "شركة"}
+            </p>
+          </div>
+        </div>
+        <button onClick={() => setSaved(!saved)}
+          className="w-8 h-8 rounded-lg flex items-center justify-center transition-all flex-shrink-0"
+          style={{ background: saved ? "var(--color-sage-100)" : "var(--color-cream-100)", color: saved ? "var(--color-sage-600)" : "var(--color-ink-400)" }}>
+          {saved ? <CheckCircle className="w-4 h-4" /> : <BookmarkPlus className="w-4 h-4" />}
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-1.5 mb-3">
+        {(job.location || job.city) && (
+          <span className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full"
+            style={{ background: "var(--color-cream-100)", color: "var(--color-ink-500)", border: "1px solid var(--color-border)" }}>
+            <MapPin className="w-3 h-3" />{job.location || job.city}
+          </span>
+        )}
+        {(job.type || job.job_type) && (
+          <span className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full"
+            style={{ background: "var(--color-cream-100)", color: "var(--color-ink-500)", border: "1px solid var(--color-border)" }}>
+            <Briefcase className="w-3 h-3" />{job.type || job.job_type}
+          </span>
+        )}
+        {job.ai_match_score && (
+          <span className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-medium"
+            style={{ background: "var(--color-sage-100)", color: "var(--color-sage-700)", border: "1px solid var(--color-sage-200)" }}>
+            <Sparkles className="w-3 h-3" />{job.ai_match_score}% مطابقة
+          </span>
+        )}
+      </div>
+      {(job.description_ar || job.description) && (
+        <p className="text-xs leading-relaxed mb-3 line-clamp-2" style={{ color: "var(--color-ink-500)" }}>
+          {job.description_ar || job.description}
+        </p>
+      )}
+      <div className="flex items-center justify-between pt-3" style={{ borderTop: "1px solid var(--color-border)" }}>
+        <span className="flex items-center gap-1 text-xs" style={{ color: "var(--color-ink-400)" }}>
+          <Clock className="w-3 h-3" />
+          {job.created_at ? new Date(job.created_at).toLocaleDateString("ar-SA", { month: "short", day: "numeric" }) : "حديثاً"}
+        </span>
+        <Link href={`/jobs/${job.id}`}>
+          <button className="flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-lg"
+            style={{ background: "var(--color-sage-600)", color: "white" }}>
+            تقدّم <ArrowUpRight className="w-3 h-3" />
+          </button>
+        </Link>
+      </div>
+    </div>
+  );
 }
 
-const JOB_TYPES = [
-  { ar: "الكل", en: "All", value: "" },
-  { ar: "دوام كامل", en: "Full Time", value: "full-time" },
-  { ar: "دوام جزئي", en: "Part Time", value: "part-time" },
-  { ar: "عن بُعد", en: "Remote", value: "remote" },
-  { ar: "عقد", en: "Contract", value: "contract" },
-];
-
-const COUNTRIES = [
-  { ar: "الكل", en: "All", value: "" },
-  { ar: "السعودية", en: "Saudi Arabia", value: "sa", flag: "🇸🇦" },
-  { ar: "الإمارات", en: "UAE", value: "ae", flag: "🇦🇪" },
-  { ar: "الكويت", en: "Kuwait", value: "kw", flag: "🇰🇼" },
-  { ar: "قطر", en: "Qatar", value: "qa", flag: "🇶🇦" },
-  { ar: "البحرين", en: "Bahrain", value: "bh", flag: "🇧🇭" },
-  { ar: "عُمان", en: "Oman", value: "om", flag: "🇴🇲" },
-];
-
-const CATEGORIES = [
-  { ar: "الكل", en: "All", value: "" },
-  { ar: "تقنية المعلومات", en: "IT & Tech", value: "tech" },
-  { ar: "التسويق", en: "Marketing", value: "marketing" },
-  { ar: "المالية", en: "Finance", value: "finance" },
-  { ar: "الهندسة", en: "Engineering", value: "engineering" },
-  { ar: "الصحة", en: "Healthcare", value: "healthcare" },
-  { ar: "التعليم", en: "Education", value: "education" },
-];
-
-const MOCK_JOBS: Job[] = [
-  { id: "1", title: "مطور واجهات أمامية Senior", company: "أرامكو السعودية", location: "الرياض، السعودية", type: "دوام كامل", salary: "15,000 - 25,000 ر.س", ai_score: 92, category: "tech", country: "sa", posted_at: "منذ يومين" },
-  { id: "2", title: "مدير مشاريع PMP", company: "مجموعة الفطيم", location: "دبي، الإمارات", type: "دوام كامل", salary: "18,000 - 30,000 ر.س", ai_score: 87, category: "engineering", country: "ae", posted_at: "منذ 3 أيام" },
-  { id: "3", title: "محلل بيانات Data Analyst", company: "بنك الكويت الوطني", location: "الكويت", type: "دوام كامل", salary: "1,200 - 1,800 د.ك", ai_score: 89, category: "finance", country: "kw", posted_at: "منذ يوم" },
-  { id: "4", title: "مهندس DevOps", company: "STC", location: "الرياض، السعودية", type: "دوام كامل", salary: "20,000 - 35,000 ر.س", ai_score: 94, category: "tech", country: "sa", posted_at: "منذ 5 أيام" },
-  { id: "5", title: "مصمم UX/UI", company: "Careem", location: "دبي، الإمارات", type: "عن بُعد", salary: "12,000 - 20,000 ر.س", ai_score: 85, category: "tech", country: "ae", posted_at: "منذ أسبوع" },
-  { id: "6", title: "مدير تسويق رقمي", company: "Noon", location: "دبي، الإمارات", type: "دوام كامل", salary: "15,000 - 22,000 ر.س", ai_score: 88, category: "marketing", country: "ae", posted_at: "منذ يومين" },
-  { id: "7", title: "محاسب قانوني CPA", company: "KPMG", location: "الرياض، السعودية", type: "دوام كامل", salary: "12,000 - 18,000 ر.س", ai_score: 82, category: "finance", country: "sa", posted_at: "منذ 4 أيام" },
-  { id: "8", title: "مهندس شبكات", company: "Ooredoo", location: "الدوحة، قطر", type: "دوام كامل", salary: "12,000 - 18,000 ر.ق", ai_score: 86, category: "tech", country: "qa", posted_at: "منذ 3 أيام" },
-  { id: "9", title: "طبيب عام", company: "مستشفى الملك فيصل", location: "الرياض، السعودية", type: "دوام كامل", salary: "25,000 - 40,000 ر.س", ai_score: 91, category: "healthcare", country: "sa", posted_at: "منذ يوم" },
-  { id: "10", title: "مدرّس رياضيات", company: "مدارس الرواد", location: "جدة، السعودية", type: "دوام كامل", salary: "8,000 - 12,000 ر.س", ai_score: 79, category: "education", country: "sa", posted_at: "منذ أسبوع" },
-  { id: "11", title: "Backend Developer Node.js", company: "Talabat", location: "الكويت", type: "عن بُعد", salary: "1,500 - 2,500 د.ك", ai_score: 93, category: "tech", country: "kw", posted_at: "منذ يومين" },
-  { id: "12", title: "مدير موارد بشرية", company: "SABIC", location: "الرياض، السعودية", type: "دوام كامل", salary: "18,000 - 28,000 ر.س", ai_score: 84, category: "engineering", country: "sa", posted_at: "منذ 6 أيام" },
-];
-
 export default function Jobs() {
-  const [lang, setLang] = useState<"ar" | "en">("ar");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedType, setSelectedType] = useState("");
-  const [selectedCountry, setSelectedCountry] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("");
-  const [jobs, setJobs] = useState<Job[]>(MOCK_JOBS);
-  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const [location, setLocation] = useState("كل المناطق");
+  const [jobType, setJobType] = useState("الكل");
+  const [sector, setSector] = useState("كل القطاعات");
   const [showFilters, setShowFilters] = useState(false);
+  const [page, setPage] = useState(0);
+  const [apiJobs, setApiJobs] = useState<any[]>([]);
+  const [apiLoading, setApiLoading] = useState(false);
 
-  const isAr = lang === "ar";
-
-  // Fetch from API
-  useEffect(() => {
-    const fetchJobs = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch("https://api.wazafni.net/api/jobs?limit=50");
-        if (res.ok) {
-          const data = await res.json();
-          const apiJobs = Array.isArray(data) ? data : data.jobs || [];
-          if (apiJobs.length > 0) setJobs(apiJobs);
-        }
-      } catch {
-        // Use mock data
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchJobs();
-  }, []);
-
-  // Filter jobs
-  const filteredJobs = jobs.filter((job) => {
-    const matchesSearch = !searchQuery ||
-      job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.company.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesType = !selectedType || job.type === selectedType;
-    const matchesCountry = !selectedCountry || job.country === selectedCountry;
-    const matchesCategory = !selectedCategory || job.category === selectedCategory;
-    return matchesSearch && matchesType && matchesCountry && matchesCategory;
+  // Try Supabase via tRPC
+  const { data: trpcData, isLoading: trpcLoading } = trpc.jobs.listFromSupabase.useQuery({
+    search: search || undefined,
+    location: location !== "كل المناطق" ? location : undefined,
+    limit: 12,
+    offset: page * 12,
   });
 
-  const clearFilters = () => {
-    setSearchQuery("");
-    setSelectedType("");
-    setSelectedCountry("");
-    setSelectedCategory("");
-  };
+  // Fallback: fetch from wazafni.net API directly
+  useEffect(() => {
+    if (!trpcData) {
+      setApiLoading(true);
+      fetch("https://api.wazafni.net/api/jobs?limit=50")
+        .then(r => r.json())
+        .then(d => setApiJobs(Array.isArray(d) ? d : d.jobs || []))
+        .catch(() => {})
+        .finally(() => setApiLoading(false));
+    }
+  }, [trpcData]);
 
-  const hasFilters = searchQuery || selectedType || selectedCountry || selectedCategory;
+  const trpcAny = trpcData as any;
+  const jobs: any[] = trpcAny?.jobs || (Array.isArray(trpcData) ? trpcData : null) || apiJobs;
+  const total = trpcAny?.total || jobs.length;
+  const isLoading = trpcLoading || apiLoading;
+  const hasActiveFilters = location !== "كل المناطق" || jobType !== "الكل" || sector !== "كل القطاعات" || search;
+
+  const clearFilters = () => { setLocation("كل المناطق"); setJobType("الكل"); setSector("كل القطاعات"); setSearch(""); setPage(0); };
 
   return (
-    <div className="min-h-screen" dir={isAr ? "rtl" : "ltr"}>
-      <Navbar lang={lang} onLangToggle={() => setLang(isAr ? "en" : "ar")} />
+    <div dir="rtl" style={{ background: "var(--color-background)", minHeight: "100vh" }}>
+      <Navbar />
 
       {/* Header */}
-      <div className="border-b border-border/50 bg-card/30 py-8">
-        <div className="container">
-          <h1 className="text-2xl md:text-3xl font-bold mb-2">
-            {isAr ? "تصفح الوظائف" : "Browse Jobs"}
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            {isAr
-              ? `${filteredJobs.length.toLocaleString()} وظيفة متاحة في الخليج`
-              : `${filteredJobs.length.toLocaleString()} jobs available in the Gulf`}
+      <div style={{ background: "var(--color-cream-50)", borderBottom: "1px solid var(--color-border)" }}>
+        <div className="container py-10">
+          <h1 className="text-2xl font-bold mb-1" style={{ color: "var(--color-ink-800)" }}>تصفح الوظائف</h1>
+          <p className="text-sm mb-6" style={{ color: "var(--color-ink-500)" }}>
+            {total > 0 ? `${total} وظيفة متاحة` : "ابحث عن وظيفتك المثالية في الخليج"}
           </p>
-        </div>
-      </div>
-
-      <div className="container py-6">
-        {/* Search Bar */}
-        <div className="glass rounded-xl p-3 mb-4">
-          <div className="flex flex-col sm:flex-row gap-2">
-            <div className="flex-1 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-secondary/50">
-              <Search className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={isAr ? "ابحث عن وظيفة أو شركة..." : "Search job or company..."}
-                className="bg-transparent text-sm outline-none w-full text-foreground placeholder:text-muted-foreground"
-              />
-              {searchQuery && (
-                <button onClick={() => setSearchQuery("")} className="text-muted-foreground hover:text-foreground">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+          <div className="flex gap-3 flex-wrap">
+            <div className="flex-1 min-w-60 relative">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: "var(--color-ink-400)" }} />
+              <input type="text" value={search} onChange={e => { setSearch(e.target.value); setPage(0); }}
+                placeholder="ابحث عن وظيفة أو شركة..."
+                className="w-full pr-10 pl-4 py-3 rounded-xl text-sm outline-none"
+                style={{ background: "var(--color-card)", border: "1px solid var(--color-border)", color: "var(--color-ink-800)" }} />
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowFilters(!showFilters)}
-              className={`gap-1.5 border-border/60 ${showFilters ? "bg-primary/10 border-primary/40 text-primary" : ""}`}
-            >
-              <Filter className="w-4 h-4" />
-              {isAr ? "فلترة" : "Filter"}
-              {hasFilters && (
-                <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
-                  !
-                </span>
-              )}
-            </Button>
+            <select value={location} onChange={e => { setLocation(e.target.value); setPage(0); }}
+              className="px-4 py-3 rounded-xl text-sm outline-none"
+              style={{ background: "var(--color-card)", border: "1px solid var(--color-border)", color: "var(--color-ink-700)" }}>
+              {LOCATIONS.map(l => <option key={l}>{l}</option>)}
+            </select>
+            <button onClick={() => setShowFilters(!showFilters)}
+              className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium transition-all"
+              style={{ background: showFilters ? "var(--color-sage-600)" : "var(--color-card)", color: showFilters ? "white" : "var(--color-ink-700)", border: `1px solid ${showFilters ? "var(--color-sage-600)" : "var(--color-border)"}` }}>
+              <SlidersHorizontal className="w-4 h-4" />فلاتر
+              {hasActiveFilters && <span className="w-2 h-2 rounded-full" style={{ background: showFilters ? "white" : "var(--color-sage-500)" }} />}
+            </button>
           </div>
-
-          {/* Filters */}
           {showFilters && (
-            <div className="mt-3 pt-3 border-t border-border/50 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {/* Job Type */}
+            <div className="mt-4 p-4 rounded-xl flex flex-wrap gap-4 items-end" style={{ background: "var(--color-card)", border: "1px solid var(--color-border)" }}>
               <div>
-                <label className="text-xs text-muted-foreground mb-1.5 block">
-                  {isAr ? "نوع الدوام" : "Job Type"}
-                </label>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-ink-600)" }}>نوع الوظيفة</label>
                 <div className="flex flex-wrap gap-1.5">
-                  {JOB_TYPES.map((type) => (
-                    <button
-                      key={type.value}
-                      onClick={() => setSelectedType(type.value)}
-                      className={`px-2.5 py-1 rounded-lg text-xs transition-all ${
-                        selectedType === type.value
-                          ? "bg-primary/15 text-primary border border-primary/40"
-                          : "bg-secondary text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {isAr ? type.ar : type.en}
+                  {JOB_TYPES.map(t => (
+                    <button key={t} onClick={() => setJobType(t)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                      style={{ background: jobType === t ? "var(--color-sage-600)" : "var(--color-cream-100)", color: jobType === t ? "white" : "var(--color-ink-600)", border: `1px solid ${jobType === t ? "var(--color-sage-600)" : "var(--color-border)"}` }}>
+                      {t}
                     </button>
                   ))}
                 </div>
               </div>
-
-              {/* Country */}
               <div>
-                <label className="text-xs text-muted-foreground mb-1.5 block">
-                  {isAr ? "الدولة" : "Country"}
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {COUNTRIES.map((c) => (
-                    <button
-                      key={c.value}
-                      onClick={() => setSelectedCountry(c.value)}
-                      className={`px-2.5 py-1 rounded-lg text-xs transition-all ${
-                        selectedCountry === c.value
-                          ? "bg-primary/15 text-primary border border-primary/40"
-                          : "bg-secondary text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {c.flag ? `${c.flag} ` : ""}{isAr ? c.ar : c.en}
-                    </button>
-                  ))}
-                </div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: "var(--color-ink-600)" }}>القطاع</label>
+                <select value={sector} onChange={e => setSector(e.target.value)}
+                  className="px-3 py-2 rounded-lg text-sm outline-none"
+                  style={{ background: "var(--color-cream-50)", border: "1px solid var(--color-border)", color: "var(--color-ink-700)" }}>
+                  {SECTORS.map(s => <option key={s}>{s}</option>)}
+                </select>
               </div>
-
-              {/* Category */}
-              <div>
-                <label className="text-xs text-muted-foreground mb-1.5 block">
-                  {isAr ? "التخصص" : "Category"}
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {CATEGORIES.map((cat) => (
-                    <button
-                      key={cat.value}
-                      onClick={() => setSelectedCategory(cat.value)}
-                      className={`px-2.5 py-1 rounded-lg text-xs transition-all ${
-                        selectedCategory === cat.value
-                          ? "bg-primary/15 text-primary border border-primary/40"
-                          : "bg-secondary text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {isAr ? cat.ar : cat.en}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {hasFilters && (
-                <div className="sm:col-span-3 flex justify-end">
-                  <button
-                    onClick={clearFilters}
-                    className="text-xs text-muted-foreground hover:text-destructive flex items-center gap-1 transition-colors"
-                  >
-                    <X className="w-3 h-3" />
-                    {isAr ? "مسح الفلاتر" : "Clear Filters"}
-                  </button>
-                </div>
+              {hasActiveFilters && (
+                <button onClick={clearFilters} className="flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg"
+                  style={{ background: "var(--color-cream-200)", color: "var(--color-ink-600)" }}>
+                  <X className="w-3 h-3" />مسح الكل
+                </button>
               )}
             </div>
           )}
         </div>
+      </div>
 
-        {/* Results */}
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          </div>
-        ) : filteredJobs.length === 0 ? (
-          <div className="text-center py-20">
-            <div className="text-4xl mb-4">🔍</div>
-            <h3 className="font-semibold text-lg mb-2">
-              {isAr ? "لا توجد نتائج" : "No results found"}
-            </h3>
-            <p className="text-muted-foreground text-sm mb-4">
-              {isAr ? "جرّب تعديل معايير البحث" : "Try adjusting your search criteria"}
-            </p>
-            <Button variant="outline" onClick={clearFilters} size="sm">
-              {isAr ? "مسح الفلاتر" : "Clear Filters"}
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredJobs.map((job, i) => (
-              <Link key={job.id} href={`/jobs/${job.id}`}>
-                <div className="group p-5 rounded-xl card-gradient border border-border/50 hover:border-primary/40 transition-all cursor-pointer">
-                  <div className="flex items-start gap-4">
-                    {/* Company Logo Placeholder */}
-                    <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center text-xl flex-shrink-0">
-                      🏢
-                    </div>
-
-                    {/* Job Info */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-3 mb-1">
-                        <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">
-                          {job.title}
-                        </h3>
-                        {job.ai_score && (
-                          <span className="badge-blue text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0">
-                            AI {job.ai_score}%
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-2">{job.company}</p>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3" />
-                          {job.location}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Briefcase className="w-3 h-3" />
-                          {job.type}
-                        </span>
-                        {job.salary && (
-                          <span className="flex items-center gap-1" style={{ color: "oklch(0.65 0.18 145)" }}>
-                            <DollarSign className="w-3 h-3" />
-                            {job.salary}
-                          </span>
-                        )}
-                        {job.posted_at && (
-                          <span className="flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            {job.posted_at}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Apply Button */}
-                    <div className="hidden sm:block flex-shrink-0">
-                      <Button size="sm" className="bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground border border-primary/30 transition-all">
-                        {isAr ? "تقديم" : "Apply"}
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </Link>
+      {/* Grid */}
+      <div className="container py-8">
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="rounded-2xl animate-pulse" style={{ background: "var(--color-card)", border: "1px solid var(--color-border)", height: "180px" }} />
             ))}
+          </div>
+        ) : jobs.length > 0 ? (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {jobs.map((job: any, i: number) => <JobCard key={job.id || i} job={job} index={i} />)}
+            </div>
+            <div className="flex items-center justify-center gap-3 mt-8">
+              <button onClick={() => setPage(Math.max(0, page - 1))} disabled={page === 0}
+                className="px-4 py-2 rounded-xl text-sm font-medium"
+                style={{ background: page === 0 ? "var(--color-cream-200)" : "var(--color-card)", color: page === 0 ? "var(--color-ink-400)" : "var(--color-ink-700)", border: "1px solid var(--color-border)" }}>
+                السابق
+              </button>
+              <span className="text-sm" style={{ color: "var(--color-ink-500)" }}>صفحة {page + 1}</span>
+              <button onClick={() => setPage(page + 1)} disabled={jobs.length < 12}
+                className="px-4 py-2 rounded-xl text-sm font-medium"
+                style={{ background: jobs.length < 12 ? "var(--color-cream-200)" : "var(--color-sage-600)", color: jobs.length < 12 ? "var(--color-ink-400)" : "white", border: "none" }}>
+                التالي
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="text-center py-20">
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4" style={{ background: "var(--color-cream-200)" }}>
+              <Briefcase className="w-8 h-8" style={{ color: "var(--color-ink-400)" }} />
+            </div>
+            <h3 className="font-semibold mb-2" style={{ color: "var(--color-ink-700)" }}>لا توجد وظائف مطابقة</h3>
+            <p className="text-sm mb-4" style={{ color: "var(--color-ink-400)" }}>جرّب تغيير معايير البحث</p>
+            {hasActiveFilters && (
+              <button onClick={clearFilters} className="text-sm px-4 py-2 rounded-xl" style={{ background: "var(--color-sage-600)", color: "white" }}>
+                مسح الفلاتر
+              </button>
+            )}
           </div>
         )}
       </div>
-
-      <Footer lang={lang} />
+      <Footer />
     </div>
   );
 }

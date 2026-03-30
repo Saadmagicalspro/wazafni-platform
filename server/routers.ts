@@ -9,6 +9,11 @@ import {
   updateApplicationStage, getCandidateByUserId, getCompanyByUserId,
   upsertCandidateProfile, getLatestCvAnalysis
 } from "./db";
+import {
+  getSupabaseJobs, getSupabaseJobById, getSupabaseCompanies,
+  getSupabaseStats, getSupabaseCandidates, getMatchesForCandidate
+} from "./supabase";
+import { invokeLLM } from "./_core/llm";
 
 export const appRouter = router({
   system: systemRouter,
@@ -23,14 +28,25 @@ export const appRouter = router({
     }),
   }),
 
-  // ─── Platform Stats ────────────────────────────────────────────────────────
+  // ─── Platform Stats (merged: local DB + Supabase) ─────────────────────────
   platform: router({
     stats: publicProcedure.query(async () => {
-      return getPlatformStats();
+      const [localStats, supabaseStats] = await Promise.allSettled([
+        getPlatformStats(),
+        getSupabaseStats(),
+      ]);
+      const local = localStats.status === "fulfilled" ? localStats.value : null;
+      const supa = supabaseStats.status === "fulfilled" ? supabaseStats.value : null;
+      return {
+        totalJobs: Math.max((local as any)?.totalJobs || (local as any)?.total_jobs || 0, supa?.total_jobs || 0),
+        totalCompanies: Math.max((local as any)?.totalCompanies || (local as any)?.total_companies || 0, supa?.total_companies || 0),
+        totalCandidates: Math.max((local as any)?.totalCandidates || (local as any)?.total_candidates || 0, supa?.total_candidates || 0),
+        totalApplications: Math.max((local as any)?.totalApplications || (local as any)?.total_applications || 0, supa?.total_applications || 0),
+      };
     }),
   }),
 
-  // ─── Jobs ──────────────────────────────────────────────────────────────────
+  // ─── Jobs (local DB) ──────────────────────────────────────────────────────
   jobs: router({
     list: publicProcedure
       .input(z.object({
@@ -44,12 +60,43 @@ export const appRouter = router({
         return getActiveJobs(input);
       }),
 
+    // ─── Supabase Jobs (real data from wazafni.net) ────────────────────────
+    listFromSupabase: publicProcedure
+      .input(z.object({
+        search: z.string().optional(),
+        location: z.string().optional(),
+        type: z.string().optional(),
+        limit: z.number().min(1).max(50).default(20),
+        offset: z.number().min(0).default(0),
+      }).optional())
+      .query(async ({ input }) => {
+        return getSupabaseJobs(input);
+      }),
+
+    getByIdSupabase: publicProcedure
+      .input(z.object({ id: z.string() }))
+      .query(async ({ input }) => {
+        return getSupabaseJobById(input.id);
+      }),
+
     getById: publicProcedure
       .input(z.object({ id: z.number() }))
       .query(async ({ input }) => {
         const job = await getJobById(input.id);
         if (job) await incrementJobViews(input.id);
         return job;
+      }),
+  }),
+
+  // ─── Companies (from Supabase) ─────────────────────────────────────────────
+  companies: router({
+    list: publicProcedure
+      .input(z.object({
+        limit: z.number().min(1).max(50).default(20),
+        offset: z.number().min(0).default(0),
+      }).optional())
+      .query(async ({ input }) => {
+        return getSupabaseCompanies(input);
       }),
   }),
 
@@ -124,6 +171,13 @@ export const appRouter = router({
       if (!candidate) return null;
       return getLatestCvAnalysis(candidate.id);
     }),
+
+    // AI Matches from Supabase
+    aiMatches: protectedProcedure.query(async ({ ctx }) => {
+      const candidate = await getCandidateByUserId(ctx.user.id);
+      if (!candidate) return [];
+      return getMatchesForCandidate(String(candidate.id));
+    }),
   }),
 
   // ─── Company ───────────────────────────────────────────────────────────────
@@ -138,6 +192,106 @@ export const appRouter = router({
       const { getJobsByCompany } = await import("./db");
       return getJobsByCompany(company.id);
     }),
+
+    // Search candidates from Supabase
+    searchCandidates: protectedProcedure
+      .input(z.object({
+        limit: z.number().min(1).max(50).default(20),
+        offset: z.number().min(0).default(0),
+      }).optional())
+      .query(async ({ input }) => {
+        return getSupabaseCandidates(input);
+      }),
+  }),
+
+  // ─── AI CV Analysis ────────────────────────────────────────────────────────
+  cv: router({
+    analyze: protectedProcedure
+      .input(z.object({
+        cvText: z.string().min(50).max(10000),
+        targetRole: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const response = await invokeLLM({
+          messages: [
+            {
+              role: "system",
+              content: "أنت خبير في تحليل السير الذاتية وتطوير المسار المهني. قم بتحليل السيرة الذاتية المقدمة وأعطِ تقريراً شاملاً باللغة العربية.",
+            },
+            {
+              role: "user",
+              content: `حلّل هذه السيرة الذاتية${input.targetRole ? ` لوظيفة: ${input.targetRole}` : ""}:\n\n${input.cvText}`,
+            },
+          ],
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "cv_analysis",
+              strict: true,
+              schema: {
+                type: "object",
+                properties: {
+                  overall_score: { type: "number", description: "نقاط من 100" },
+                  strengths: { type: "array", items: { type: "string" }, description: "نقاط القوة" },
+                  weaknesses: { type: "array", items: { type: "string" }, description: "نقاط الضعف" },
+                  missing_skills: { type: "array", items: { type: "string" }, description: "المهارات المفقودة" },
+                  recommendations: { type: "array", items: { type: "string" }, description: "التوصيات" },
+                  keywords: { type: "array", items: { type: "string" }, description: "الكلمات المفتاحية المهمة" },
+                  ats_score: { type: "number", description: "نقاط توافق ATS من 100" },
+                  summary: { type: "string", description: "ملخص التحليل" },
+                },
+                required: ["overall_score", "strengths", "weaknesses", "missing_skills", "recommendations", "keywords", "ats_score", "summary"],
+                additionalProperties: false,
+              },
+            },
+          },
+        });
+
+        const rawContent = response?.choices?.[0]?.message?.content;
+        const content = typeof rawContent === "string" ? rawContent : JSON.stringify(rawContent);
+        if (!content) throw new Error("فشل تحليل السيرة الذاتية");
+        return JSON.parse(content);
+      }),
+
+    // AI CV Improvement suggestions
+    improve: protectedProcedure
+      .input(z.object({
+        cvText: z.string().min(50).max(10000),
+        targetRole: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        const response = await invokeLLM({
+          messages: [
+            {
+              role: "system",
+              content: "أنت خبير في كتابة السير الذاتية الاحترافية. قم بتحسين السيرة الذاتية المقدمة لتناسب الوظيفة المطلوبة.",
+            },
+            {
+              role: "user",
+              content: `حسّن هذه السيرة الذاتية لوظيفة: ${input.targetRole}\n\nالسيرة الذاتية:\n${input.cvText}`,
+            },
+          ],
+        });
+        const improvedContent = response?.choices?.[0]?.message?.content;
+        return { improved: typeof improvedContent === "string" ? improvedContent : "" };
+      }),
+  }),
+
+  // ─── Market Insights ───────────────────────────────────────────────────────
+  insights: router({
+    salaryGuide: publicProcedure
+      .input(z.object({ role: z.string(), country: z.string().optional() }))
+      .query(async ({ input }) => {
+        // Static salary data based on market research
+        const salaryData: Record<string, { min: number; max: number; avg: number; currency: string }> = {
+          "مطور برمجيات": { min: 12000, max: 35000, avg: 22000, currency: "ر.س" },
+          "مدير مشاريع": { min: 15000, max: 40000, avg: 26000, currency: "ر.س" },
+          "محلل بيانات": { min: 10000, max: 28000, avg: 18000, currency: "ر.س" },
+          "مصمم UX": { min: 8000, max: 22000, avg: 14000, currency: "ر.س" },
+          "مدير تسويق": { min: 12000, max: 30000, avg: 20000, currency: "ر.س" },
+        };
+        return salaryData[input.role] || { min: 8000, max: 25000, avg: 15000, currency: "ر.س" };
+      }),
   }),
 });
 

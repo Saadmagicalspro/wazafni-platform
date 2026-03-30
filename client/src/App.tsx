@@ -12,6 +12,7 @@ import Pricing from "@/pages/Pricing";
 import CompanyDashboard from "@/pages/CompanyDashboard";
 import CandidateDashboard from "@/pages/CandidateDashboard";
 import AdminDashboard from "@/pages/AdminDashboard";
+import MarketInsights from "@/pages/MarketInsights";
 
 function Router() {
   return (
@@ -21,6 +22,7 @@ function Router() {
       <Route path={"/jobs/:id"} component={JobDetail} />
       <Route path={"/cv-analyzer"} component={CVAnalyzer} />
       <Route path={"/pricing"} component={Pricing} />
+      <Route path={"/market-insights"} component={MarketInsights} />
       <Route path={"/company"} component={CompanyDashboard} />
       <Route path={"/candidate"} component={CandidateDashboard} />
       <Route path={"/admin"} component={AdminDashboard} />
@@ -33,7 +35,7 @@ function Router() {
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider defaultTheme="dark">
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
           <Router />
