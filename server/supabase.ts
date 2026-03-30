@@ -252,3 +252,116 @@ export async function getSupabasePlans(): Promise<SupabasePlan[]> {
     ];
   }
 }
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+
+async function supabaseAuthRequest(path: string, body: object): Promise<any> {
+  const url = `${SUPABASE_URL}/auth/v1${path}`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify(body),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data?.error_description || data?.msg || "Auth error");
+  }
+  return data;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  role?: string;
+  user_metadata?: Record<string, any>;
+  created_at?: string;
+}
+
+export interface AuthSession {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  user: AuthUser;
+}
+
+/** تسجيل مستخدم جديد */
+export async function supabaseSignUp(
+  email: string,
+  password: string,
+  metadata?: { full_name?: string; role?: "candidate" | "company"; company_name?: string }
+): Promise<AuthSession> {
+  return supabaseAuthRequest("/signup", {
+    email,
+    password,
+    data: metadata || {},
+  });
+}
+
+/** تسجيل الدخول */
+export async function supabaseSignIn(
+  email: string,
+  password: string
+): Promise<AuthSession> {
+  return supabaseAuthRequest("/token?grant_type=password", {
+    email,
+    password,
+  });
+}
+
+/** إرسال رابط إعادة تعيين كلمة المرور */
+export async function supabaseResetPassword(email: string): Promise<void> {
+  const url = `${SUPABASE_URL}/auth/v1/recover`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify({ email }),
+  });
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data?.error_description || "Reset error");
+  }
+}
+
+/** التحقق من صحة الـ access token وإرجاع بيانات المستخدم */
+export async function supabaseGetUser(accessToken: string): Promise<AuthUser | null> {
+  try {
+    const url = `${SUPABASE_URL}/auth/v1/user`;
+    const response = await fetch(url, {
+      headers: {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${accessToken}`,
+      },
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+/** تحديث بيانات المستخدم في Supabase */
+export async function supabaseUpdateUser(
+  accessToken: string,
+  updates: { full_name?: string; company_name?: string; avatar_url?: string }
+): Promise<AuthUser> {
+  const url = `${SUPABASE_URL}/auth/v1/user`;
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ data: updates }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data?.error_description || "Update error");
+  return data;
+}

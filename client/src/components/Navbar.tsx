@@ -6,8 +6,32 @@ import {
   PlusCircle, Users, Kanban, BarChart3, Settings, Menu, X,
   Globe, BookOpen, DollarSign, Award, ChevronRight
 } from "lucide-react";
-import { useAuth } from "@/_core/hooks/useAuth";
-import { getLoginUrl } from "@/const";
+// Auth helpers using Supabase localStorage session
+function useWazafniAuth() {
+  const [user, setUser] = useState<{ name: string; email: string; role: string } | null>(null);
+  const [, navigate] = useLocation();
+
+  useEffect(() => {
+    const token = localStorage.getItem("wazafni_access_token");
+    const expiresAt = Number(localStorage.getItem("wazafni_expires_at") || 0);
+    const stored = localStorage.getItem("wazafni_user");
+    if (token && expiresAt > Date.now() && stored) {
+      const u = JSON.parse(stored);
+      setUser({ name: u.fullName || u.email, email: u.email, role: u.role });
+    }
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("wazafni_access_token");
+    localStorage.removeItem("wazafni_refresh_token");
+    localStorage.removeItem("wazafni_user");
+    localStorage.removeItem("wazafni_expires_at");
+    setUser(null);
+    navigate("/");
+  };
+
+  return { user, logout };
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -142,7 +166,7 @@ function NavDropdown({ label, items, icon }: { label: string; items: NavItem[]; 
 // ─── Mobile Menu ──────────────────────────────────────────────────────────────
 
 function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { user, logout } = useAuth();
+  const { user, logout } = useWazafniAuth();
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
 
   const sections = [
@@ -256,7 +280,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
         ) : (
           <>
             <Link
-              href={getLoginUrl()}
+              href="/auth"
               onClick={onClose}
               className="block w-full text-center py-3 rounded-xl text-sm font-semibold"
               style={{ background: "var(--color-cream-200)", color: "var(--color-ink-700)" }}
@@ -264,7 +288,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
               تسجيل الدخول
             </Link>
             <Link
-              href="/register"
+              href="/auth#register"
               onClick={onClose}
               className="block w-full text-center py-3 rounded-xl text-sm font-semibold text-white"
               style={{ background: "var(--color-sage-600)" }}
@@ -283,7 +307,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { user, logout } = useAuth();
+  const { user, logout } = useWazafniAuth();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
@@ -410,14 +434,14 @@ export default function Navbar() {
               ) : (
                 <>
                   <Link
-                    href={getLoginUrl()}
+                    href="/auth"
                     className="hidden md:block px-4 py-2 rounded-xl text-sm font-medium"
                     style={{ color: "var(--color-ink-700)" }}
                   >
                     دخول
                   </Link>
                   <Link
-                    href="/register"
+                    href="/auth#register"
                     className="px-4 py-2 rounded-xl text-sm font-semibold text-white"
                     style={{ background: "var(--color-sage-600)" }}
                   >

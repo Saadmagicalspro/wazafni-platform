@@ -84,3 +84,14 @@
 - [ ] About / Contact pages
 - [ ] Stripe payment integration
 - [ ] DNS: app.wazafni.net subdomain setup
+
+## Phase 3: Auth System (Current)
+- [ ] Supabase Auth tRPC procedures (signUp, signIn, signOut, getSession)
+- [ ] Login page (Minimal Zen design, email + password + Google)
+- [ ] Register page (Candidate / Company role selection)
+- [ ] Password Reset page
+- [ ] Auth context / useAuth hook connected to Supabase
+- [ ] Protected routes (Candidate Dashboard, Company Dashboard)
+- [ ] Navbar user menu (avatar + logout)
+- [ ] Redirect after login to correct dashboard by role
+- [ ] Vitest tests for Auth procedures

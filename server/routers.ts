@@ -11,7 +11,8 @@ import {
 } from "./db";
 import {
   getSupabaseJobs, getSupabaseJobById, getSupabaseCompanies,
-  getSupabaseStats, getSupabaseCandidates, getMatchesForCandidate
+  getSupabaseStats, getSupabaseCandidates, getMatchesForCandidate,
+  supabaseSignUp, supabaseSignIn, supabaseResetPassword, supabaseGetUser
 } from "./supabase";
 import { invokeLLM } from "./_core/llm";
 
@@ -26,6 +27,67 @@ export const appRouter = router({
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
     }),
+
+    // Supabase Auth
+    signUp: publicProcedure
+      .input(z.object({
+        email: z.string().email(),
+        password: z.string().min(8),
+        fullName: z.string().min(2),
+        role: z.enum(["candidate", "company"]),
+        companyName: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const session = await supabaseSignUp(
+          input.email,
+          input.password,
+          { full_name: input.fullName, role: input.role, company_name: input.companyName }
+        );
+        return {
+          accessToken: session.access_token,
+          refreshToken: session.refresh_token,
+          expiresIn: session.expires_in,
+          user: {
+            id: session.user.id,
+            email: session.user.email,
+            role: (session.user.user_metadata?.role as string) || input.role,
+            fullName: (session.user.user_metadata?.full_name as string) || input.fullName,
+          },
+        };
+      }),
+
+    signIn: publicProcedure
+      .input(z.object({
+        email: z.string().email(),
+        password: z.string().min(1),
+      }))
+      .mutation(async ({ input }) => {
+        const session = await supabaseSignIn(input.email, input.password);
+        return {
+          accessToken: session.access_token,
+          refreshToken: session.refresh_token,
+          expiresIn: session.expires_in,
+          user: {
+            id: session.user.id,
+            email: session.user.email,
+            role: (session.user.user_metadata?.role as string) || "candidate",
+            fullName: (session.user.user_metadata?.full_name as string) || "",
+          },
+        };
+      }),
+
+    resetPassword: publicProcedure
+      .input(z.object({ email: z.string().email() }))
+      .mutation(async ({ input }) => {
+        await supabaseResetPassword(input.email);
+        return { success: true };
+      }),
+
+    getSupabaseUser: publicProcedure
+      .input(z.object({ accessToken: z.string() }))
+      .query(async ({ input }) => {
+        return supabaseGetUser(input.accessToken);
+      }),
   }),
 
   // ─── Platform Stats (merged: local DB + Supabase) ─────────────────────────
