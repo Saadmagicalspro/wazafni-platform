@@ -361,6 +361,32 @@ export default function Home() {
           </p>
         </div>
 
+        {/* Dashboard Links */}
+        <div className="fade-in-up rounded-xl p-5 mb-6 grid grid-cols-1 md:grid-cols-3 gap-3"
+          style={{ animationDelay: "0.7s", opacity: 0, background: "oklch(0.16 0.008 240)", border: "1px solid oklch(0.25 0.008 240)" }}>
+          <a href="/admin" className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 transition-colors group">
+            <span className="text-2xl">📊</span>
+            <div>
+              <p className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">لوحة Admin</p>
+              <p className="text-xs text-muted-foreground">إدارة CVs والوظائف والمطابقات</p>
+            </div>
+          </a>
+          <a href="/company" className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 transition-colors group">
+            <span className="text-2xl">🏢</span>
+            <div>
+              <p className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">بوابة الشركات</p>
+              <p className="text-xs text-muted-foreground">عرض المرشحين المطابقين</p>
+            </div>
+          </a>
+          <a href="/candidate" className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 transition-colors group">
+            <span className="text-2xl">👤</span>
+            <div>
+              <p className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">بوابة المرشحين</p>
+              <p className="text-xs text-muted-foreground">تتبع حالة طلبك</p>
+            </div>
+          </a>
+        </div>
+
         {/* Footer */}
         <div className="text-center text-xs py-4" style={{ color: "oklch(0.4 0.008 240)", borderTop: "1px solid oklch(0.20 0.008 240)" }}>
           <span>آخر تحديث: {dateStr}</span>
