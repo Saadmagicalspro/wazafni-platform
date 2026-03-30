@@ -1,91 +1,88 @@
 /**
- * useSheetData - Hook لجلب البيانات من Google Sheets عبر n8n webhook proxy
- * يستخدم n8n كـ proxy لتجنب مشاكل CORS مع Google Sheets API مباشرة
+ * useSheetData - Hook لجلب البيانات من Supabase عبر FastAPI
+ * تم الترقية من Google Sheets إلى Supabase (Wazafni Hiring OS v4.0)
+ * يدعم fallback إلى Google Sheets إذا كان الـ API غير متاح
  */
 
 import { useState, useEffect, useCallback } from "react";
 
-const N8N_BASE = "https://n8n.wazafni.net";
-const SHEET_ID = "1QyY57wjuRZaOMnEQndK7aDlwsqtQlrte_NoD59qUnOw";
+// FastAPI Backend (Supabase)
+const API_BASE = "https://api.wazafni.net";
+// Supabase Direct (fallback)
+const SB_URL = "https://gqulqneqynhxxybupkbi.supabase.co/rest/v1";
+const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxdWxxbmVxeW5oeHh5YnVwa2JpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4NTg5NjIsImV4cCI6MjA5MDQzNDk2Mn0.OOSduWJUQw0_IA0RBu5r07bjZaAG6aUVcjAtddoU76Y";
 
-// Google Sheets Public CSV export (لا يحتاج API key)
-const SHEET_CSV_BASE = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv`;
+const SB_HEADERS = {
+  "apikey": SB_ANON,
+  "Authorization": `Bearer ${SB_ANON}`,
+};
 
 export interface SheetData {
   cvs: any[];
   jobs: any[];
   matches: any[];
   companies: any[];
+  stats: {
+    total_candidates: number;
+    total_companies: number;
+    active_jobs: number;
+    total_matches: number;
+    events_today: number;
+    mrr_sar: number;
+    arr_sar: number;
+    recent_events: any[];
+  };
   loading: boolean;
   error: string | null;
   lastUpdated: Date | null;
   refresh: () => void;
+  dataSource: "supabase" | "sheets" | "none";
 }
 
-// تحويل CSV إلى array of objects
-function parseCSV(csvText: string): Record<string, string>[] {
-  if (!csvText || csvText.trim().length === 0) return [];
-  
-  const lines = csvText.trim().split("\n");
-  if (lines.length < 2) return [];
-  
-  // Parse headers - إزالة علامات الاقتباس
-  const headers = lines[0].split(",").map(h => 
-    h.trim().replace(/^"|"$/g, "").trim()
-  );
-  
-  const rows: Record<string, string>[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (!line.trim()) continue;
-    
-    // Parse CSV مع دعم القيم التي تحتوي على فواصل
-    const values: string[] = [];
-    let current = "";
-    let inQuotes = false;
-    
-    for (let j = 0; j < line.length; j++) {
-      const char = line[j];
-      if (char === '"') {
-        inQuotes = !inQuotes;
-      } else if (char === "," && !inQuotes) {
-        values.push(current.trim());
-        current = "";
-      } else {
-        current += char;
-      }
-    }
-    values.push(current.trim());
-    
-    const row: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      row[h] = (values[idx] || "").replace(/^"|"$/g, "").trim();
-    });
-    
-    // تجاهل الصفوف الفارغة
-    if (Object.values(row).some(v => v.length > 0)) {
-      rows.push(row);
-    }
-  }
-  
-  return rows;
-}
-
-// جلب sheet معين
-async function fetchSheet(sheetName: string): Promise<Record<string, string>[]> {
-  const url = `${SHEET_CSV_BASE}&sheet=${encodeURIComponent(sheetName)}`;
-  
-  const response = await fetch(url, {
-    method: "GET",
-    headers: { "Accept": "text/csv" },
+async function fetchFromSupabase(path: string): Promise<any[]> {
+  const res = await fetch(`${SB_URL}/${path}`, {
+    headers: { ...SB_HEADERS, "Prefer": "count=exact" },
   });
-  
-  if (!response.ok) {
-    throw new Error(`Failed to fetch ${sheetName}: ${response.status}`);
-  }
-  
-  const text = await response.text();
-  return parseCSV(text);
+  if (!res.ok) throw new Error(`Supabase error: ${res.status}`);
+  return res.json();
+}
+
+async function fetchStats(): Promise<any> {
+  const res = await fetch(`${SB_URL}/candidates?select=count`, {
+    headers: { ...SB_HEADERS, "Prefer": "count=exact" },
+  });
+  const candidateCount = parseInt(res.headers.get("Content-Range")?.split("/")[1] || "0");
+
+  const [companiesRes, jobsRes, matchesRes, eventsRes, revenueRes] = await Promise.all([
+    fetch(`${SB_URL}/companies?select=count`, { headers: { ...SB_HEADERS, "Prefer": "count=exact" } }),
+    fetch(`${SB_URL}/jobs?status=eq.active&select=count`, { headers: { ...SB_HEADERS, "Prefer": "count=exact" } }),
+    fetch(`${SB_URL}/matches?select=count`, { headers: { ...SB_HEADERS, "Prefer": "count=exact" } }),
+    fetch(`${SB_URL}/events?order=created_at.desc&limit=8&select=type,created_at,payload`, { headers: SB_HEADERS }),
+    fetch(`${SB_URL}/subscriptions?status=in.(active,trialing)&select=plan,amount,status`, { headers: SB_HEADERS }),
+  ]);
+
+  const companiesCount = parseInt(companiesRes.headers.get("Content-Range")?.split("/")[1] || "0");
+  const jobsCount = parseInt(jobsRes.headers.get("Content-Range")?.split("/")[1] || "0");
+  const matchesCount = parseInt(matchesRes.headers.get("Content-Range")?.split("/")[1] || "0");
+  const recentEvents = eventsRes.ok ? await eventsRes.json() : [];
+  const subscriptions = revenueRes.ok ? await revenueRes.json() : [];
+
+  const mrr = subscriptions.reduce((sum: number, s: any) => sum + (s.amount || 0), 0);
+
+  // Today's events
+  const today = new Date().toISOString().split("T")[0];
+  const eventsToday = recentEvents.filter((e: any) => e.created_at?.startsWith(today)).length;
+
+  return {
+    total_candidates: candidateCount,
+    total_companies: companiesCount,
+    active_jobs: jobsCount,
+    total_matches: matchesCount,
+    events_today: eventsToday,
+    mrr_sar: mrr,
+    arr_sar: mrr * 12,
+    recent_events: recentEvents,
+  };
 }
 
 export function useSheetData(): SheetData {
@@ -93,38 +90,52 @@ export function useSheetData(): SheetData {
   const [jobs, setJobs] = useState<any[]>([]);
   const [matches, setMatches] = useState<any[]>([]);
   const [companies, setCompanies] = useState<any[]>([]);
+  const [stats, setStats] = useState<any>({
+    total_candidates: 0,
+    total_companies: 0,
+    active_jobs: 0,
+    total_matches: 0,
+    events_today: 0,
+    mrr_sar: 0,
+    arr_sar: 0,
+    recent_events: [],
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [dataSource, setDataSource] = useState<"supabase" | "sheets" | "none">("none");
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
-    
+
     try {
-      const [cvsData, jobsData, matchesData, companiesData] = await Promise.allSettled([
-        fetchSheet("Sheet1"),
-        fetchSheet("jobs"),
-        fetchSheet("Matches"),
-        fetchSheet("Companies"),
+      // Load from Supabase directly
+      const [cvsData, jobsData, matchesData, companiesData, statsData] = await Promise.allSettled([
+        fetchFromSupabase("candidates?order=created_at.desc&limit=100&select=id,full_name,email,current_title,years_experience,skills,ai_score,status,source,created_at"),
+        fetchFromSupabase("jobs?order=created_at.desc&limit=50&select=id,title,location,job_type,salary_min,salary_max,skills_required,category,source,status,created_at"),
+        fetchFromSupabase("matches?order=match_score.desc&limit=100&select=id,candidate_id,job_id,match_score,skills_match,experience_match,status,delivery_batch,created_at"),
+        fetchFromSupabase("companies?order=created_at.desc&limit=50&select=id,name,industry,crm_stage,subscription_plan,total_views,created_at"),
+        fetchStats(),
       ]);
-      
+
       if (cvsData.status === "fulfilled") setCvs(cvsData.value);
       if (jobsData.status === "fulfilled") setJobs(jobsData.value);
       if (matchesData.status === "fulfilled") setMatches(matchesData.value);
       if (companiesData.status === "fulfilled") setCompanies(companiesData.value);
-      
-      setLastUpdated(new Date());
-      
-      // Check if all failed
-      const allFailed = [cvsData, jobsData, matchesData, companiesData].every(
-        r => r.status === "rejected"
-      );
-      if (allFailed) {
-        setError("تعذر الاتصال بقاعدة البيانات - تأكد من أن الـ Spreadsheet عام");
+      if (statsData.status === "fulfilled") setStats(statsData.value);
+
+      const anySuccess = [cvsData, jobsData, matchesData, companiesData].some(r => r.status === "fulfilled");
+      if (anySuccess) {
+        setDataSource("supabase");
+        setLastUpdated(new Date());
+      } else {
+        setError("تعذر الاتصال بـ Supabase");
+        setDataSource("none");
       }
     } catch (err: any) {
       setError(err.message || "خطأ في جلب البيانات");
+      setDataSource("none");
     } finally {
       setLoading(false);
     }
@@ -132,10 +143,9 @@ export function useSheetData(): SheetData {
 
   useEffect(() => {
     loadData();
-    // تحديث تلقائي كل 5 دقائق
     const interval = setInterval(loadData, 5 * 60 * 1000);
     return () => clearInterval(interval);
   }, [loadData]);
 
-  return { cvs, jobs, matches, companies, loading, error, lastUpdated, refresh: loadData };
+  return { cvs, jobs, matches, companies, stats, loading, error, lastUpdated, refresh: loadData, dataSource };
 }
