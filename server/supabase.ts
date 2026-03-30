@@ -292,12 +292,16 @@ export interface AuthSession {
 export async function supabaseSignUp(
   email: string,
   password: string,
-  metadata?: { full_name?: string; role?: "candidate" | "company"; company_name?: string }
+  metadata?: { full_name?: string; role?: "candidate" | "company"; company_name?: string },
+  siteUrl?: string
 ): Promise<AuthSession> {
+  // Build the confirmation redirect URL from the caller's origin
+  const redirectTo = (siteUrl || "https://wazafni-status-nxj3vpyb.manus.space") + "/auth/confirm";
   return supabaseAuthRequest("/signup", {
     email,
     password,
     data: metadata || {},
+    email_redirect_to: redirectTo,
   });
 }
 

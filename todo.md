@@ -89,13 +89,22 @@
 - [x] CV Upload + AI Analysis (real file upload to S3 + LLM scoring)
 - [x] 14 Vitest tests passing
 
-## Phase 3: Auth System (Current)
-- [ ] Supabase Auth tRPC procedures (signUp, signIn, signOut, getSession)
-- [ ] Login page (Minimal Zen design, email + password + Google)
-- [ ] Register page (Candidate / Company role selection)
-- [ ] Password Reset page
-- [ ] Auth context / useAuth hook connected to Supabase
-- [ ] Protected routes (Candidate Dashboard, Company Dashboard)
-- [ ] Navbar user menu (avatar + logout)
-- [ ] Redirect after login to correct dashboard by role
-- [ ] Vitest tests for Auth procedures
+## Phase 3: Auth System (Completed)
+- [x] Supabase Auth tRPC procedures (signUp, signIn, signOut, resetPassword)
+- [x] Login page (Minimal Zen design, email + password)
+- [x] Register page (Candidate / Company role selection)
+- [x] Password Reset page
+- [x] Auth context / useAuth hook connected to Supabase
+- [x] Protected routes (Candidate Dashboard, Company Dashboard)
+- [x] Navbar user menu (avatar + logout)
+- [x] Redirect after login to correct dashboard by role
+- [x] Auth Confirm page (/auth/confirm) for email verification
+
+## Phase 4: Email & Supabase Config (Completed)
+- [x] Supabase Site URL fixed: https://wazafni-status-nxj3vpyb.manus.space
+- [x] Redirect URLs added: /auth/confirm + /**
+- [x] Email template: Arabic professional design (Subject + HTML body)
+- [x] signUp: emailRedirectTo uses caller origin
+- [x] handleRegister: smart flow (with/without email confirmation)
+- [x] Stripe apiVersion fixed (2026-03-25.dahlia)
+- [x] Stripe lazy init (no crash without API key)

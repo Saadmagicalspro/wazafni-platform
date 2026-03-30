@@ -96,10 +96,21 @@ export default function Auth() {
       const result = await signUp.mutateAsync({
         email, password, fullName, role,
         companyName: role === "company" ? companyName : undefined,
+        origin: window.location.origin,
       });
-      saveSession(result);
-      toast.success("مرحباً بك في وظفني!");
-      navigate(role === "company" ? "/company" : "/candidate");
+      // If Supabase requires email confirmation, access_token may be empty
+      if (result.accessToken) {
+        saveSession(result);
+        toast.success(`مرحباً ${result.user.fullName || result.user.email}! تم إنشاء حسابك بنجاح.`);
+        navigate(role === "company" ? "/company" : "/candidate");
+      } else {
+        // Email confirmation required
+        setMode("login");
+        toast.success(
+          `✅ تم إنشاء حسابك! تحقق من بريدك الإلكتروني (${email}) وانقر رابط التأكيد ثم سجّل الدخول.`,
+          { duration: 10000 }
+        );
+      }
     } catch (err: any) {
       toast.error(err.message || "حدث خطأ، حاول مرة أخرى");
     }

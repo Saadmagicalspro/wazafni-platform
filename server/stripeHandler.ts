@@ -6,9 +6,16 @@ import { subscriptions } from "../drizzle/schema";
 import { eq } from "drizzle-orm";
 import { ENV } from "./_core/env";
 
-const stripe = new Stripe(ENV.stripeSecretKey || process.env.STRIPE_SECRET_KEY || "", {
-  apiVersion: "2026-03-25.dahlia",
-});
+// Lazy Stripe init — avoids startup crash when STRIPE_SECRET_KEY is not yet configured
+let _stripe: Stripe | null = null;
+function getStripe(): Stripe {
+  if (!_stripe) {
+    const key = ENV.stripeSecretKey || process.env.STRIPE_SECRET_KEY || "";
+    if (!key) throw new Error("STRIPE_SECRET_KEY is not configured. Add it in Settings → Payment.");
+    _stripe = new Stripe(key, { apiVersion: "2026-03-25.dahlia" });
+  }
+  return _stripe;
+}
 
 export const stripeRouter = Router();
 
@@ -32,7 +39,7 @@ stripeRouter.post("/checkout", async (req: Request, res: Response) => {
     const interval = billing === "yearly" ? "year" : "month";
 
     // Create a price on-the-fly (or use pre-created price IDs in production)
-    const price = await stripe.prices.create({
+    const price = await getStripe().prices.create({
       currency: "sar",
       unit_amount: amount * 100, // Convert to halalas
       recurring: { interval },
@@ -42,7 +49,7 @@ stripeRouter.post("/checkout", async (req: Request, res: Response) => {
       },
     });
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await getStripe().checkout.sessions.create({
       mode: "subscription",
       payment_method_types: ["card"],
       customer_email: userEmail,
@@ -77,7 +84,7 @@ stripeRouter.post(
     let event: Stripe.Event;
 
     try {
-      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+      event = getStripe().webhooks.constructEvent(req.body, sig, webhookSecret);
     } catch (err: any) {
       // Allow test events without signature
       if (req.body?.id?.startsWith?.("evt_test_")) {
@@ -178,7 +185,7 @@ stripeRouter.get("/plans", (_req: Request, res: Response) => {
 // ─── Verify Session ────────────────────────────────────────────────────────
 stripeRouter.get("/session/:sessionId", async (req: Request, res: Response) => {
   try {
-    const session = await stripe.checkout.sessions.retrieve(req.params.sessionId);
+    const session = await getStripe().checkout.sessions.retrieve(req.params.sessionId);
     res.json({
       status: session.payment_status,
       customerEmail: session.customer_email,

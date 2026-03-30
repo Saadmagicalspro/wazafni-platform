@@ -36,12 +36,14 @@ export const appRouter = router({
         fullName: z.string().min(2),
         role: z.enum(["candidate", "company"]),
         companyName: z.string().optional(),
+        origin: z.string().url().optional(),
       }))
       .mutation(async ({ input }) => {
         const session = await supabaseSignUp(
           input.email,
           input.password,
-          { full_name: input.fullName, role: input.role, company_name: input.companyName }
+          { full_name: input.fullName, role: input.role, company_name: input.companyName },
+          input.origin
         );
         return {
           accessToken: session.access_token,
