@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { Check, Sparkles, Zap, Building2, Crown, ArrowLeft } from "lucide-react";
+import { Check, X, Zap, Building2, User, Star, ArrowRight, Loader2, Shield, RefreshCw, CreditCard } from "lucide-react";
+import { toast } from "sonner";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { getLoginUrl } from "@/const";
 
 const PLANS_CANDIDATE = [
   {
@@ -26,7 +29,7 @@ const PLANS_CANDIDATE = [
     name: "احترافي",
     price: 49,
     period: "شهرياً",
-    icon: Sparkles,
+    icon: Zap,
     color: "var(--color-sage-600)",
     popular: true,
     features: [
@@ -45,7 +48,7 @@ const PLANS_CANDIDATE = [
     name: "نخبة",
     price: 99,
     period: "شهرياً",
-    icon: Crown,
+    icon: Star,
     color: "#d97706",
     popular: false,
     features: [
@@ -84,7 +87,7 @@ const PLANS_COMPANY = [
     name: "نمو",
     price: 799,
     period: "شهرياً",
-    icon: Sparkles,
+    icon: Building2,
     color: "var(--color-sage-600)",
     popular: true,
     features: [
@@ -128,52 +131,76 @@ const FAQ = [
 
 type PlanType = typeof PLANS_CANDIDATE[0];
 
-function PlanCard({ plan }: { plan: PlanType }) {
+function PlanCard({ plan, onSubscribe, loading }: { plan: PlanType; onSubscribe: (plan: PlanType) => void; loading: string | null }) {
+  const isLoading = loading === plan.id;
   return (
-    <div className="rounded-2xl p-6 flex flex-col relative"
-      style={{ background: "var(--color-card)", border: plan.popular ? `2px solid var(--color-sage-500)` : "1px solid var(--color-border)" }}>
+    <div className="rounded-2xl p-6 flex flex-col relative transition-all"
+      style={{
+        background: plan.popular ? "var(--color-sage-700)" : "var(--color-card)",
+        border: plan.popular ? "none" : "1px solid var(--color-border)",
+        color: plan.popular ? "#fff" : "inherit",
+        boxShadow: plan.popular ? "0 8px 32px rgba(74,111,74,0.25)" : "none",
+        transform: plan.popular ? "scale(1.02)" : "none",
+      }}>
       {plan.popular && (
-        <div className="absolute -top-3 right-6">
-          <span className="text-xs font-semibold px-3 py-1 rounded-full"
-            style={{ background: "var(--color-sage-600)", color: "white" }}>الأكثر شيوعاً</span>
+        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
+          <span className="flex items-center gap-1 text-xs font-semibold px-3 py-1 rounded-full shadow"
+            style={{ background: "var(--color-cream-100)", color: "var(--color-sage-700)" }}>
+            <Star className="w-3 h-3 fill-current" />الأكثر طلباً
+          </span>
         </div>
       )}
-      <div className="flex items-center gap-3 mb-5">
+      <div className="flex items-center gap-3 mb-4">
         <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-          style={{ background: `${plan.color}20` }}>
-          <plan.icon className="w-5 h-5" style={{ color: plan.color }} />
+          style={{ background: plan.popular ? "rgba(255,255,255,0.15)" : `${plan.color}20` }}>
+          <plan.icon className="w-5 h-5" style={{ color: plan.popular ? "#fff" : plan.color }} />
         </div>
-        <p className="font-bold" style={{ color: "var(--color-ink-800)" }}>{plan.name}</p>
+        <div>
+          <p className="font-bold" style={{ color: plan.popular ? "#fff" : "var(--color-ink-800)" }}>{plan.name}</p>
+        </div>
       </div>
       <div className="mb-5">
         {plan.price === 0 ? (
-          <p className="text-3xl font-bold" style={{ color: "var(--color-ink-800)" }}>مجاني</p>
+          <p className="text-3xl font-bold" style={{ color: plan.popular ? "#fff" : "var(--color-ink-800)" }}>مجاني</p>
         ) : plan.price === -1 ? (
-          <p className="text-xl font-bold" style={{ color: "var(--color-ink-800)" }}>سعر مخصص</p>
+          <p className="text-xl font-bold" style={{ color: plan.popular ? "#fff" : "var(--color-ink-800)" }}>سعر مخصص</p>
         ) : (
-          <div className="flex items-end gap-1">
-            <span className="text-3xl font-bold" style={{ color: "var(--color-ink-800)" }}>{plan.price}</span>
-            <span className="text-sm mb-1" style={{ color: "var(--color-ink-400)" }}>ر.س / {plan.period}</span>
+          <div>
+            <div className="flex items-end gap-1">
+              <span className="text-3xl font-bold" style={{ color: plan.popular ? "#fff" : "var(--color-ink-800)" }}>{plan.price}</span>
+              <span className="text-sm mb-1.5" style={{ color: plan.popular ? "rgba(255,255,255,0.65)" : "var(--color-ink-400)" }}>ر.س / {plan.period}</span>
+            </div>
           </div>
         )}
       </div>
       <ul className="space-y-2.5 mb-6 flex-1">
         {plan.features.map((f, i) => (
-          <li key={i} className="flex items-start gap-2 text-sm">
-            <Check className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: "var(--color-sage-600)" }} />
-            <span style={{ color: "var(--color-ink-700)" }}>{f}</span>
+          <li key={i} className="flex items-center gap-2.5 text-sm">
+            <Check className="w-4 h-4 flex-shrink-0" style={{ color: plan.popular ? "#86efac" : "var(--color-sage-600)" }} />
+            <span style={{ color: plan.popular ? "#fff" : "var(--color-ink-700)" }}>{f}</span>
           </li>
         ))}
         {plan.missing?.map((f, i) => (
-          <li key={`m-${i}`} className="flex items-start gap-2 text-sm opacity-40">
-            <span className="w-4 h-4 mt-0.5 flex-shrink-0 text-center">—</span>
-            <span style={{ color: "var(--color-ink-500)" }}>{f}</span>
+          <li key={`m-${i}`} className="flex items-center gap-2.5 text-sm">
+            <X className="w-4 h-4 flex-shrink-0" style={{ color: plan.popular ? "rgba(255,255,255,0.25)" : "var(--color-ink-300)" }} />
+            <span style={{ color: plan.popular ? "rgba(255,255,255,0.4)" : "var(--color-ink-400)" }}>{f}</span>
           </li>
         ))}
       </ul>
-      <button className="w-full py-3 rounded-xl text-sm font-semibold transition-all"
-        style={{ background: plan.popular ? "var(--color-sage-600)" : "transparent", color: plan.popular ? "white" : "var(--color-ink-700)", border: plan.popular ? "none" : "1px solid var(--color-border)" }}>
-        {plan.price === 0 ? "ابدأ مجاناً" : plan.price === -1 ? "تواصل معنا" : "اشترك الآن"}
+      <button
+        onClick={() => onSubscribe(plan)}
+        disabled={isLoading}
+        className="w-full py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all"
+        style={plan.popular ? {
+          background: "#fff", color: "var(--color-sage-700)", opacity: isLoading ? 0.7 : 1,
+        } : {
+          background: plan.price === 0 ? "var(--color-cream-200)" : "var(--color-sage-700)",
+          color: plan.price === 0 ? "var(--color-ink-700)" : "#fff",
+          opacity: isLoading ? 0.7 : 1,
+        }}>
+        {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
+          <>{plan.price === 0 ? "ابدأ مجاناً" : plan.price === -1 ? "تواصل معنا" : "اشترك الآن"}{plan.price > 0 && <ArrowRight className="w-4 h-4" />}</>
+        )}
       </button>
     </div>
   );
@@ -182,6 +209,42 @@ function PlanCard({ plan }: { plan: PlanType }) {
 export default function Pricing() {
   const [tab, setTab] = useState<"candidate" | "company">("candidate");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [loading, setLoading] = useState<string | null>(null);
+  const { user, isAuthenticated } = useAuth();
+
+  const handleSubscribe = async (plan: PlanType) => {
+    if (plan.price === 0) { window.location.href = "/auth"; return; }
+    if (plan.price === -1) { window.location.href = "mailto:sales@wazafni.net"; return; }
+    if (!isAuthenticated) {
+      toast.info("سجّل دخولك أولاً للاشتراك");
+      setTimeout(() => { window.location.href = getLoginUrl(); }, 1200);
+      return;
+    }
+    setLoading(plan.id);
+    try {
+      const res = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          planId: plan.id,
+          billing: "monthly",
+          userEmail: (user as any)?.email || "",
+          userName: (user as any)?.name || "",
+          userId: String((user as any)?.id || ""),
+          origin: window.location.origin,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "فشل إنشاء جلسة الدفع");
+      toast.success("جاري التحويل لصفحة الدفع...");
+      window.location.href = data.url;
+    } catch (err: any) {
+      toast.error(err.message || "حدث خطأ أثناء الدفع");
+    } finally {
+      setLoading(null);
+    }
+  };
 
   const plans = tab === "candidate" ? PLANS_CANDIDATE : PLANS_COMPANY;
 
@@ -217,7 +280,7 @@ export default function Pricing() {
       <div className="container py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
           {plans.map(plan => (
-            <PlanCard key={plan.id} plan={plan} />
+            <PlanCard key={plan.id} plan={plan} onSubscribe={handleSubscribe} loading={loading} />
           ))}
         </div>
 
@@ -231,8 +294,7 @@ export default function Pricing() {
                   className="w-full flex items-center justify-between p-4 text-right"
                   style={{ background: "var(--color-card)" }}>
                   <span className="text-sm font-medium" style={{ color: "var(--color-ink-800)" }}>{faq.q}</span>
-                  <ArrowLeft className={`w-4 h-4 transition-transform flex-shrink-0 ${openFaq === i ? "-rotate-90" : ""}`}
-                    style={{ color: "var(--color-ink-400)" }} />
+                  <span className="text-lg ml-2" style={{ color: "var(--color-ink-400)" }}>{openFaq === i ? "−" : "+"}</span>
                 </button>
                 {openFaq === i && (
                   <div className="px-4 pb-4 text-sm" style={{ color: "var(--color-ink-600)", background: "var(--color-card)", borderTop: "1px solid var(--color-border)" }}>

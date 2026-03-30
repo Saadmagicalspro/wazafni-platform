@@ -14,6 +14,7 @@ import CandidateDashboard from "@/pages/CandidateDashboard";
 import AdminDashboard from "@/pages/AdminDashboard";
 import MarketInsights from "@/pages/MarketInsights";
 import Auth from "@/pages/Auth";
+import PaymentSuccess from "@/pages/PaymentSuccess";
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 
@@ -46,6 +47,7 @@ function Router() {
       <Route path={"/pricing"} component={Pricing} />
       <Route path={"/market-insights"} component={MarketInsights} />
       <Route path={"/auth"} component={Auth} />
+      <Route path={"/payment/success"} component={PaymentSuccess} />
       <Route path={"/company"}>
         <ProtectedRoute component={CompanyDashboard} requiredRole="company" />
       </Route>

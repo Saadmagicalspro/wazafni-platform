@@ -7,6 +7,8 @@ import { registerOAuthRoutes } from "./oauth";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { registerCvUploadRoute } from "../cvUpload";
+import { stripeRouter } from "../stripeHandler";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -35,6 +37,12 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
+  // CV file upload route (multipart/form-data, max 10MB)
+  registerCvUploadRoute(app);
+  // Stripe webhook — MUST use raw body BEFORE json middleware
+  app.use("/api/stripe/webhook", express.raw({ type: "application/json" }));
+  // Stripe routes
+  app.use("/api/stripe", stripeRouter);
   // tRPC API
   app.use(
     "/api/trpc",

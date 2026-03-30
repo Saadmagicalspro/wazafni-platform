@@ -1,4 +1,5 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
+import { toast } from "sonner";
 import {
   Upload, Brain, CheckCircle, AlertCircle, Target,
   FileText, X, TrendingUp, Award, Zap, RefreshCw,
@@ -55,13 +56,55 @@ export default function CVAnalyzer() {
   const analyzeMutation = trpc.cv.analyze.useMutation({ onSuccess: (data) => setResult(data) });
   const improveMutation = trpc.cv.improve.useMutation({ onSuccess: (data) => setImprovedCV(data.improved) });
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadedFileUrl, setUploadedFileUrl] = useState("");
+
+  const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setCvText(ev.target?.result as string);
-    reader.readAsText(file);
-  };
+
+    // Validate size (10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("حجم الملف يتجاوز 10MB");
+      return;
+    }
+
+    const isPdf = file.type === "application/pdf";
+    const isWord = file.type === "application/msword" ||
+      file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    if (!isPdf && !isWord) {
+      toast.error("يُسمح فقط بملفات PDF و Word");
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("cv", file);
+      const res = await fetch("/api/cv/upload", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "فشل رفع الملف");
+      }
+      const data = await res.json();
+      if (!data.extractedText || data.extractedText.length < 50) {
+        toast.error("لم نتمكن من قراءة نص الملف — تأكد أنه غير محمي بكلمة مرور");
+        return;
+      }
+      setCvText(data.extractedText);
+      setUploadedFileUrl(data.fileUrl);
+      toast.success(`تم رفع ${file.name} بنجاح (${data.textLength} حرف مستخرج)`);
+    } catch (err: any) {
+      toast.error(err.message || "حدث خطأ أثناء الرفع");
+    } finally {
+      setIsUploading(false);
+    }
+  }, []);
 
   const handleAnalyze = () => {
     if (cvText.length < 50) return;
@@ -127,14 +170,29 @@ export default function CVAnalyzer() {
             <div className="rounded-2xl p-6 mb-4" style={{ background: "var(--color-card)", border: "1px solid var(--color-border)" }}>
               <h2 className="font-semibold mb-4" style={{ color: "var(--color-ink-800)" }}>أدخل سيرتك الذاتية</h2>
               <div className="border-2 border-dashed rounded-xl p-6 text-center mb-4 cursor-pointer transition-all"
-                style={{ borderColor: "var(--color-border)" }}
-                onClick={() => fileInputRef.current?.click()}
-                onMouseEnter={e => (e.currentTarget as HTMLElement).style.borderColor = "var(--color-sage-400)"}
-                onMouseLeave={e => (e.currentTarget as HTMLElement).style.borderColor = "var(--color-border)"}>
-                <Upload className="w-8 h-8 mx-auto mb-2" style={{ color: "var(--color-ink-400)" }} />
-                <p className="text-sm font-medium mb-1" style={{ color: "var(--color-ink-700)" }}>ارفع ملف السيرة الذاتية</p>
-                <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>TXT, DOC — أو الصق النص أدناه</p>
-                <input ref={fileInputRef} type="file" accept=".txt,.doc,.docx" className="hidden" onChange={handleFileUpload} />
+                style={{ borderColor: isUploading ? "var(--color-sage-400)" : uploadedFileUrl ? "var(--color-sage-300)" : "var(--color-border)", background: uploadedFileUrl ? "var(--color-sage-50)" : "transparent" }}
+                onClick={() => !isUploading && fileInputRef.current?.click()}
+                onMouseEnter={e => { if (!isUploading) (e.currentTarget as HTMLElement).style.borderColor = "var(--color-sage-400)"; }}
+                onMouseLeave={e => { if (!isUploading) (e.currentTarget as HTMLElement).style.borderColor = uploadedFileUrl ? "var(--color-sage-300)" : "var(--color-border)"; }}>
+                {isUploading ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <RefreshCw className="w-8 h-8 animate-spin" style={{ color: "var(--color-sage-600)" }} />
+                    <p className="text-sm font-medium" style={{ color: "var(--color-sage-700)" }}>جاري رفع الملف وقراءة النص...</p>
+                  </div>
+                ) : uploadedFileUrl ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <CheckCircle className="w-8 h-8" style={{ color: "var(--color-sage-600)" }} />
+                    <p className="text-sm font-medium" style={{ color: "var(--color-sage-700)" }}>تم رفع الملف بنجاح</p>
+                    <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>انقر لتغيير الملف</p>
+                  </div>
+                ) : (
+                  <>
+                    <Upload className="w-8 h-8 mx-auto mb-2" style={{ color: "var(--color-ink-400)" }} />
+                    <p className="text-sm font-medium mb-1" style={{ color: "var(--color-ink-700)" }}>ارفع ملف السيرة الذاتية</p>
+                    <p className="text-xs" style={{ color: "var(--color-ink-400)" }}>PDF أو Word — حتى 10MB</p>
+                  </>
+                )}
+                <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={handleFileUpload} />
               </div>
               <textarea value={cvText} onChange={e => setCvText(e.target.value)}
                 placeholder="أو الصق نص سيرتك الذاتية هنا..." rows={10}

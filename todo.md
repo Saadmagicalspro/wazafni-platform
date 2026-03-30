@@ -82,8 +82,12 @@
 - [ ] Job alerts settings
 - [ ] Company Profile page
 - [ ] About / Contact pages
-- [ ] Stripe payment integration
-- [ ] DNS: app.wazafni.net subdomain setup
+- [x] Stripe payment integration (Checkout + Webhook + Plans)
+- [x] DNS: app.wazafni.net CNAME added to DigitalOcean
+- [x] Payment Success page (/payment/success)
+- [x] Pricing page updated with real Stripe Checkout
+- [x] CV Upload + AI Analysis (real file upload to S3 + LLM scoring)
+- [x] 14 Vitest tests passing
 
 ## Phase 3: Auth System (Current)
 - [ ] Supabase Auth tRPC procedures (signUp, signIn, signOut, getSession)
