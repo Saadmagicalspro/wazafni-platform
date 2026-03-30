@@ -5,37 +5,35 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "@/pages/Home";
-import AdminDashboard from "@/pages/AdminDashboard";
+import Jobs from "@/pages/Jobs";
+import JobDetail from "@/pages/JobDetail";
+import CVAnalyzer from "@/pages/CVAnalyzer";
+import Pricing from "@/pages/Pricing";
 import CompanyDashboard from "@/pages/CompanyDashboard";
 import CandidateDashboard from "@/pages/CandidateDashboard";
-
+import AdminDashboard from "@/pages/AdminDashboard";
 
 function Router() {
   return (
     <Switch>
       <Route path={"/"} component={Home} />
-      <Route path={"/admin"} component={AdminDashboard} />
+      <Route path={"/jobs"} component={Jobs} />
+      <Route path={"/jobs/:id"} component={JobDetail} />
+      <Route path={"/cv-analyzer"} component={CVAnalyzer} />
+      <Route path={"/pricing"} component={Pricing} />
       <Route path={"/company"} component={CompanyDashboard} />
       <Route path={"/candidate"} component={CandidateDashboard} />
+      <Route path={"/admin"} component={AdminDashboard} />
       <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
       <Route component={NotFound} />
     </Switch>
   );
 }
 
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
-
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="dark"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="dark">
         <TooltipProvider>
           <Toaster />
           <Router />
