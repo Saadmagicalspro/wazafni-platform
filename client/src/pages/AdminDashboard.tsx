@@ -1,14 +1,13 @@
-/*
+/**
+ * Admin Dashboard - وظفني
  * Design: Command Center Dark — Deep navy + electric blue + green indicators
- * RTL Arabic-first, IBM Plex Sans Arabic, live data from Google Sheets API
+ * RTL Arabic-first, IBM Plex Sans Arabic, live data from Google Sheets
  * Admin Dashboard: CVs + Companies + Matching + Revenue overview
  */
 
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
-
-const SHEET_ID = "1QyY57wjuRZaOMnEQndK7aDlwsqtQlrte_NoD59qUnOw";
-const API_KEY = "AIzaSyD-placeholder"; // Public read-only key needed
+import { useSheetData } from "@/hooks/useSheetData";
 
 interface StatCard {
   label: string;
@@ -18,69 +17,9 @@ interface StatCard {
   icon: string;
 }
 
-interface CV {
-  timestamp: string;
-  name: string;
-  email: string;
-  position: string;
-  ai_score: string;
-  status: string;
-  pipeline_stage: string;
-}
-
-interface Job {
-  job_id: string;
-  company_name: string;
-  job_title: string;
-  status: string;
-  hr_email: string;
-}
-
-interface Match {
-  match_id: string;
-  cv_name: string;
-  company_name: string;
-  job_title: string;
-  match_score: string;
-  notified_hr: string;
-}
-
-interface Company {
-  company_id: string;
-  company_name: string;
-  hr_name: string;
-  status: string;
-  industry: string;
-}
-
-// Simulated data (will be replaced with real API when Google Sheets API key is configured)
-const MOCK_CVS: CV[] = [
-  { timestamp: "2026-03-30 10:00", name: "أحمد محمد العلي", email: "ahmed@test.com", position: "مطور ويب", ai_score: "88", status: "active", pipeline_stage: "matched" },
-  { timestamp: "2026-03-30 11:30", name: "سارة خالد الأحمد", email: "sara@test.com", position: "مصممة UI/UX", ai_score: "92", status: "active", pipeline_stage: "sent_to_company" },
-  { timestamp: "2026-03-30 13:00", name: "محمد عبدالله النجار", email: "moh@test.com", position: "محاسب", ai_score: "75", status: "active", pipeline_stage: "reviewing" },
-  { timestamp: "2026-03-29 09:00", name: "فاطمة حسن الزهراني", email: "fatima@test.com", position: "مديرة مشاريع", ai_score: "95", status: "active", pipeline_stage: "hired" },
-];
-
-const MOCK_JOBS: Job[] = [
-  { job_id: "J001", company_name: "شركة التقنية المتقدمة", job_title: "مطور Full Stack", status: "active", hr_email: "hr@techco.com" },
-  { job_id: "J002", company_name: "مجموعة الأعمال الرقمية", job_title: "مصمم UI/UX", status: "active", hr_email: "jobs@digital.com" },
-  { job_id: "J003", company_name: "بنك الاستثمار الخليجي", job_title: "محاسب أول", status: "active", hr_email: "careers@bank.com" },
-];
-
-const MOCK_MATCHES: Match[] = [
-  { match_id: "M001", cv_name: "سارة خالد الأحمد", company_name: "مجموعة الأعمال الرقمية", job_title: "مصمم UI/UX", match_score: "96", notified_hr: "YES" },
-  { match_id: "M002", cv_name: "أحمد محمد العلي", company_name: "شركة التقنية المتقدمة", job_title: "مطور Full Stack", match_score: "88", notified_hr: "NO" },
-  { match_id: "M003", cv_name: "فاطمة حسن الزهراني", company_name: "بنك الاستثمار الخليجي", job_title: "محاسب أول", match_score: "91", notified_hr: "YES" },
-];
-
-const MOCK_COMPANIES: Company[] = [
-  { company_id: "C001", company_name: "شركة التقنية المتقدمة", hr_name: "خالد الشمري", status: "Trial", industry: "تقنية المعلومات" },
-  { company_id: "C002", company_name: "مجموعة الأعمال الرقمية", hr_name: "نورة العتيبي", status: "Paying", industry: "التسويق الرقمي" },
-];
-
 function StatCard({ label, value, change, color, icon }: StatCard) {
   return (
-    <div className={`relative overflow-hidden rounded-xl border p-5 transition-all duration-300 hover:scale-[1.02] hover:shadow-lg`}
+    <div className="relative overflow-hidden rounded-xl border p-5 transition-all duration-300 hover:scale-[1.02] hover:shadow-lg"
       style={{ borderColor: `${color}30`, background: `linear-gradient(135deg, ${color}08 0%, transparent 100%)` }}>
       <div className="flex items-start justify-between">
         <div>
@@ -96,12 +35,12 @@ function StatCard({ label, value, change, color, icon }: StatCard) {
 }
 
 function ScoreBadge({ score }: { score: string }) {
-  const n = parseInt(score);
-  const color = n >= 90 ? "#22c55e" : n >= 75 ? "#3b82f6" : "#f59e0b";
+  const n = parseInt(score) || 0;
+  const color = n >= 90 ? "#22c55e" : n >= 75 ? "#3b82f6" : n > 0 ? "#f59e0b" : "#6b7280";
   return (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold"
       style={{ background: `${color}20`, color, border: `1px solid ${color}40` }}>
-      {score}%
+      {n > 0 ? `${n}%` : "—"}
     </span>
   );
 }
@@ -117,10 +56,11 @@ function StatusBadge({ status }: { status: string }) {
     "sent_to_company": { label: "أُرسل للشركة", color: "#8b5cf6" },
     "reviewing": { label: "قيد المراجعة", color: "#f59e0b" },
     "hired": { label: "تم التوظيف", color: "#22c55e" },
+    "ranked": { label: "مُقيَّم", color: "#06b6d4" },
     "YES": { label: "أُبلغ", color: "#22c55e" },
     "NO": { label: "لم يُبلغ", color: "#f59e0b" },
   };
-  const s = map[status] || { label: status, color: "#6b7280" };
+  const s = map[status] || { label: status || "—", color: "#6b7280" };
   return (
     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
       style={{ background: `${s.color}20`, color: s.color, border: `1px solid ${s.color}40` }}>
@@ -129,30 +69,48 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function LoadingRow({ cols }: { cols: number }) {
+  return (
+    <tr className="border-b border-border/50">
+      {Array.from({ length: cols }).map((_, i) => (
+        <td key={i} className="p-3">
+          <div className="h-4 bg-muted/40 rounded animate-pulse" style={{ width: `${60 + Math.random() * 40}%` }} />
+        </td>
+      ))}
+    </tr>
+  );
+}
+
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<"overview" | "cvs" | "jobs" | "matches" | "companies">("overview");
   const [currentTime, setCurrentTime] = useState(new Date());
+  const { cvs, jobs, matches, companies, loading, error, lastUpdated, refresh } = useSheetData();
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const conversionRate = Math.round((MOCK_MATCHES.filter(m => m.notified_hr === "YES").length / MOCK_CVS.length) * 100);
+  const avgMatchScore = matches.length > 0
+    ? Math.round(matches.reduce((a, m) => a + (parseInt(m.match_score || m.ai_score || "0") || 0), 0) / matches.length)
+    : 0;
+
+  const notifiedCount = matches.filter(m => m.notified_hr === "YES").length;
+  const conversionRate = cvs.length > 0 ? Math.round((notifiedCount / cvs.length) * 100) : 0;
 
   const stats: StatCard[] = [
-    { label: "إجمالي السير الذاتية", value: MOCK_CVS.length, change: "+2 اليوم", color: "#3b82f6", icon: "📄" },
-    { label: "الوظائف النشطة", value: MOCK_JOBS.length, change: "3 شركات", color: "#8b5cf6", icon: "💼" },
-    { label: "المطابقات الناجحة", value: MOCK_MATCHES.length, change: `متوسط ${Math.round(MOCK_MATCHES.reduce((a, m) => a + parseInt(m.match_score), 0) / MOCK_MATCHES.length)}%`, color: "#22c55e", icon: "🎯" },
-    { label: "معدل التحويل", value: `${conversionRate}%`, change: "الهدف: 15%", color: "#f59e0b", icon: "📈" },
+    { label: "إجمالي السير الذاتية", value: loading ? "..." : cvs.length, change: "تحديث تلقائي", color: "#3b82f6", icon: "📄" },
+    { label: "الوظائف النشطة", value: loading ? "..." : jobs.filter(j => j.status === "active" || !j.status).length, change: `${companies.length} شركة`, color: "#8b5cf6", icon: "💼" },
+    { label: "المطابقات الناجحة", value: loading ? "..." : matches.length, change: avgMatchScore > 0 ? `متوسط ${avgMatchScore}%` : "—", color: "#22c55e", icon: "🎯" },
+    { label: "معدل التحويل", value: loading ? "..." : `${conversionRate}%`, change: "الهدف: 15%", color: "#f59e0b", icon: "📈" },
   ];
 
   const tabs = [
     { id: "overview", label: "نظرة عامة", icon: "📊" },
-    { id: "cvs", label: "السير الذاتية", icon: "📄" },
-    { id: "jobs", label: "الوظائف", icon: "💼" },
-    { id: "matches", label: "المطابقات", icon: "🎯" },
-    { id: "companies", label: "الشركات", icon: "🏢" },
+    { id: "cvs", label: `السير الذاتية${cvs.length > 0 ? ` (${cvs.length})` : ""}`, icon: "📄" },
+    { id: "jobs", label: `الوظائف${jobs.length > 0 ? ` (${jobs.length})` : ""}`, icon: "💼" },
+    { id: "matches", label: `المطابقات${matches.length > 0 ? ` (${matches.length})` : ""}`, icon: "🎯" },
+    { id: "companies", label: `الشركات${companies.length > 0 ? ` (${companies.length})` : ""}`, icon: "🏢" },
   ];
 
   return (
@@ -170,9 +128,23 @@ export default function AdminDashboard() {
             </div>
           </div>
           <div className="flex items-center gap-4">
+            {error && (
+              <span className="text-xs text-red-400 bg-red-400/10 px-2 py-1 rounded-lg border border-red-400/20">
+                ⚠️ {error.substring(0, 40)}
+              </span>
+            )}
+            {lastUpdated && !error && (
+              <span className="text-xs text-green-400 bg-green-400/10 px-2 py-1 rounded-lg border border-green-400/20">
+                ✅ آخر تحديث: {lastUpdated.toLocaleTimeString("ar-SA")}
+              </span>
+            )}
+            <button onClick={refresh} disabled={loading}
+              className="text-xs text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg border border-border hover:border-primary/50 disabled:opacity-50">
+              {loading ? "⏳" : "🔄"} تحديث
+            </button>
             <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-green-500 pulse-green" />
-              <span className="text-xs text-muted-foreground">النظام يعمل</span>
+              <div className={`w-2 h-2 rounded-full ${loading ? "bg-yellow-500" : "bg-green-500"}`} />
+              <span className="text-xs text-muted-foreground">{loading ? "جاري التحميل..." : "متصل"}</span>
             </div>
             <span className="text-xs text-muted-foreground font-mono" dir="ltr">
               {currentTime.toLocaleTimeString("ar-SA")}
@@ -188,7 +160,7 @@ export default function AdminDashboard() {
 
       <div className="container py-6">
         {/* Navigation Tabs */}
-        <div className="flex gap-1 mb-6 bg-card/50 p-1 rounded-xl border border-border w-fit">
+        <div className="flex flex-wrap gap-1 mb-6 bg-card/50 p-1 rounded-xl border border-border w-fit">
           {tabs.map(tab => (
             <button
               key={tab.id}
@@ -208,16 +180,14 @@ export default function AdminDashboard() {
         {/* Overview Tab */}
         {activeTab === "overview" && (
           <div className="space-y-6 fade-in-up">
-            {/* Stats Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {stats.map((stat, i) => (
-                <div key={i} className={`delay-${(i + 1) * 100}`}>
+                <div key={i}>
                   <StatCard {...stat} />
                 </div>
               ))}
             </div>
 
-            {/* Two Column Layout */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Recent CVs */}
               <div className="bg-card border border-border rounded-xl p-5">
@@ -226,23 +196,37 @@ export default function AdminDashboard() {
                   <button onClick={() => setActiveTab("cvs")} className="text-xs text-primary hover:underline">عرض الكل</button>
                 </div>
                 <div className="space-y-3">
-                  {MOCK_CVS.slice(0, 3).map((cv, i) => (
-                    <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary text-sm font-bold">
-                          {cv.name[0]}
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-foreground">{cv.name}</p>
-                          <p className="text-xs text-muted-foreground">{cv.position}</p>
+                  {loading ? (
+                    [1,2,3].map(i => (
+                      <div key={i} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
+                        <div className="w-8 h-8 rounded-full bg-muted/60 animate-pulse" />
+                        <div className="flex-1 space-y-1">
+                          <div className="h-3 bg-muted/60 rounded animate-pulse w-3/4" />
+                          <div className="h-2 bg-muted/40 rounded animate-pulse w-1/2" />
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <ScoreBadge score={cv.ai_score} />
-                        <StatusBadge status={cv.pipeline_stage} />
+                    ))
+                  ) : cvs.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">لا توجد سير ذاتية بعد</p>
+                  ) : (
+                    cvs.slice(0, 3).map((cv, i) => (
+                      <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary text-sm font-bold">
+                            {(cv.name || cv.full_name || "؟")[0]}
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-foreground">{cv.name || cv.full_name || "—"}</p>
+                            <p className="text-xs text-muted-foreground">{cv.position || cv.job_title || "—"}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <ScoreBadge score={cv.ai_score || "0"} />
+                          <StatusBadge status={cv.pipeline_stage || cv.status || "active"} />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
 
@@ -253,18 +237,29 @@ export default function AdminDashboard() {
                   <button onClick={() => setActiveTab("matches")} className="text-xs text-primary hover:underline">عرض الكل</button>
                 </div>
                 <div className="space-y-3">
-                  {MOCK_MATCHES.map((match, i) => (
-                    <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{match.cv_name}</p>
-                        <p className="text-xs text-muted-foreground">{match.company_name} — {match.job_title}</p>
+                  {loading ? (
+                    [1,2,3].map(i => (
+                      <div key={i} className="p-3 rounded-lg bg-muted/30">
+                        <div className="h-3 bg-muted/60 rounded animate-pulse w-2/3 mb-1" />
+                        <div className="h-2 bg-muted/40 rounded animate-pulse w-1/2" />
                       </div>
-                      <div className="flex items-center gap-2">
-                        <ScoreBadge score={match.match_score} />
-                        <StatusBadge status={match.notified_hr} />
+                    ))
+                  ) : matches.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">لا توجد مطابقات بعد</p>
+                  ) : (
+                    matches.slice(0, 3).map((match, i) => (
+                      <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
+                        <div>
+                          <p className="text-sm font-medium text-foreground">{match.cv_name || match.candidate_name || "—"}</p>
+                          <p className="text-xs text-muted-foreground">{match.company_name || "—"} — {match.job_title || "—"}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <ScoreBadge score={match.match_score || match.ai_score || "0"} />
+                          <StatusBadge status={match.notified_hr || match.status || "—"} />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             </div>
@@ -274,16 +269,47 @@ export default function AdminDashboard() {
               <h3 className="font-bold text-foreground mb-4">CRM Pipeline — حالة الشركات</h3>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {[
-                  { stage: "New Lead", count: 0, color: "#6366f1", icon: "🆕" },
-                  { stage: "Trial", count: MOCK_COMPANIES.filter(c => c.status === "Trial").length, color: "#f59e0b", icon: "🔄" },
-                  { stage: "Paying", count: MOCK_COMPANIES.filter(c => c.status === "Paying").length, color: "#22c55e", icon: "💰" },
-                  { stage: "Lost", count: 0, color: "#ef4444", icon: "❌" },
-                ].map((stage, i) => (
-                  <div key={i} className="p-4 rounded-xl border text-center"
-                    style={{ borderColor: `${stage.color}30`, background: `${stage.color}08` }}>
-                    <div className="text-2xl mb-1">{stage.icon}</div>
-                    <div className="text-2xl font-bold" style={{ color: stage.color }}>{stage.count}</div>
-                    <div className="text-xs text-muted-foreground mt-1">{stage.stage}</div>
+                  { stage: "New Lead", color: "#6366f1", icon: "🆕" },
+                  { stage: "Trial", color: "#f59e0b", icon: "🔄" },
+                  { stage: "Paying", color: "#22c55e", icon: "💰" },
+                  { stage: "Lost", color: "#ef4444", icon: "❌" },
+                ].map((s, i) => {
+                  const count = companies.filter(c => c.status === s.stage).length;
+                  return (
+                    <div key={i} className="p-4 rounded-xl border text-center"
+                      style={{ borderColor: `${s.color}30`, background: `${s.color}08` }}>
+                      <div className="text-2xl mb-1">{s.icon}</div>
+                      <div className="text-2xl font-bold" style={{ color: s.color }}>
+                        {loading ? "..." : count}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">{s.stage}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Workflows Status */}
+            <div className="bg-card border border-border rounded-xl p-5">
+              <h3 className="font-bold text-foreground mb-4">حالة الـ Workflows التلقائية</h3>
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                {[
+                  { name: "CV Pipeline", schedule: "فوري", status: "active" },
+                  { name: "Job Intake", schedule: "كل ساعة", status: "active" },
+                  { name: "Matching Engine", schedule: "كل ساعة", status: "active" },
+                  { name: "AI Ranking 2.0", schedule: "كل ساعتين", status: "active" },
+                  { name: "Job Scraper", schedule: "كل 6 ساعات", status: "active" },
+                  { name: "CRM Auto-Mover", schedule: "يومياً 9ص", status: "active" },
+                ].map((wf, i) => (
+                  <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border border-border/50">
+                    <div>
+                      <p className="text-sm font-medium text-foreground">{wf.name}</p>
+                      <p className="text-xs text-muted-foreground">{wf.schedule}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-2 h-2 rounded-full bg-green-500" />
+                      <span className="text-xs text-green-400">نشط</span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -296,8 +322,8 @@ export default function AdminDashboard() {
           <div className="fade-in-up">
             <div className="bg-card border border-border rounded-xl overflow-hidden">
               <div className="p-4 border-b border-border flex items-center justify-between">
-                <h3 className="font-bold text-foreground">السير الذاتية ({MOCK_CVS.length})</h3>
-                <span className="text-xs text-muted-foreground">البيانات من Google Sheets</span>
+                <h3 className="font-bold text-foreground">السير الذاتية ({loading ? "..." : cvs.length})</h3>
+                <span className="text-xs text-muted-foreground">بيانات مباشرة من Google Sheets</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -312,23 +338,29 @@ export default function AdminDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {MOCK_CVS.map((cv, i) => (
-                      <tr key={i} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                        <td className="p-3">
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-primary text-xs font-bold">
-                              {cv.name[0]}
+                    {loading ? (
+                      [1,2,3,4].map(i => <LoadingRow key={i} cols={6} />)
+                    ) : cvs.length === 0 ? (
+                      <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">لا توجد سير ذاتية</td></tr>
+                    ) : (
+                      cvs.map((cv, i) => (
+                        <tr key={i} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
+                          <td className="p-3">
+                            <div className="flex items-center gap-2">
+                              <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center text-primary text-xs font-bold">
+                                {(cv.name || cv.full_name || "؟")[0]}
+                              </div>
+                              <span className="font-medium text-foreground">{cv.name || cv.full_name || "—"}</span>
                             </div>
-                            <span className="font-medium text-foreground">{cv.name}</span>
-                          </div>
-                        </td>
-                        <td className="p-3 text-muted-foreground">{cv.position}</td>
-                        <td className="p-3 text-muted-foreground text-xs" dir="ltr">{cv.email}</td>
-                        <td className="p-3"><ScoreBadge score={cv.ai_score} /></td>
-                        <td className="p-3"><StatusBadge status={cv.pipeline_stage} /></td>
-                        <td className="p-3 text-xs text-muted-foreground">{cv.timestamp}</td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="p-3 text-muted-foreground">{cv.position || cv.job_title || "—"}</td>
+                          <td className="p-3 text-muted-foreground text-xs" dir="ltr">{cv.email || "—"}</td>
+                          <td className="p-3"><ScoreBadge score={cv.ai_score || "0"} /></td>
+                          <td className="p-3"><StatusBadge status={cv.pipeline_stage || cv.status || "active"} /></td>
+                          <td className="p-3 text-xs text-muted-foreground">{cv.timestamp || cv.created_at || "—"}</td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -341,28 +373,38 @@ export default function AdminDashboard() {
           <div className="fade-in-up">
             <div className="bg-card border border-border rounded-xl overflow-hidden">
               <div className="p-4 border-b border-border flex items-center justify-between">
-                <h3 className="font-bold text-foreground">الوظائف النشطة ({MOCK_JOBS.length})</h3>
-                <span className="text-xs text-muted-foreground">تحديث تلقائي كل ساعة</span>
+                <h3 className="font-bold text-foreground">الوظائف ({loading ? "..." : jobs.length})</h3>
+                <span className="text-xs text-muted-foreground">تحديث تلقائي كل 6 ساعات</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/30">
+                      <th className="text-right p-3 text-muted-foreground font-medium">المسمى</th>
                       <th className="text-right p-3 text-muted-foreground font-medium">الشركة</th>
-                      <th className="text-right p-3 text-muted-foreground font-medium">المسمى الوظيفي</th>
-                      <th className="text-right p-3 text-muted-foreground font-medium">HR</th>
+                      <th className="text-right p-3 text-muted-foreground font-medium">الموقع</th>
+                      <th className="text-right p-3 text-muted-foreground font-medium">المهارات</th>
+                      <th className="text-right p-3 text-muted-foreground font-medium">المصدر</th>
                       <th className="text-right p-3 text-muted-foreground font-medium">الحالة</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {MOCK_JOBS.map((job, i) => (
-                      <tr key={i} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                        <td className="p-3 font-medium text-foreground">{job.company_name}</td>
-                        <td className="p-3 text-muted-foreground">{job.job_title}</td>
-                        <td className="p-3 text-xs text-muted-foreground" dir="ltr">{job.hr_email}</td>
-                        <td className="p-3"><StatusBadge status={job.status} /></td>
-                      </tr>
-                    ))}
+                    {loading ? (
+                      [1,2,3].map(i => <LoadingRow key={i} cols={6} />)
+                    ) : jobs.length === 0 ? (
+                      <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">لا توجد وظائف بعد</td></tr>
+                    ) : (
+                      jobs.map((job, i) => (
+                        <tr key={i} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
+                          <td className="p-3 font-medium text-foreground">{job.job_title || job.title || "—"}</td>
+                          <td className="p-3 text-muted-foreground">{job.company || job.company_name || "—"}</td>
+                          <td className="p-3 text-muted-foreground">{job.location || "—"}</td>
+                          <td className="p-3 text-xs text-muted-foreground max-w-[200px] truncate">{job.required_skills || job.skills || "—"}</td>
+                          <td className="p-3 text-xs text-muted-foreground">{job.source || "Manual"}</td>
+                          <td className="p-3"><StatusBadge status={job.status || "active"} /></td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -375,8 +417,10 @@ export default function AdminDashboard() {
           <div className="fade-in-up">
             <div className="bg-card border border-border rounded-xl overflow-hidden">
               <div className="p-4 border-b border-border flex items-center justify-between">
-                <h3 className="font-bold text-foreground">المطابقات ({MOCK_MATCHES.length})</h3>
-                <span className="text-xs text-green-500">متوسط الدرجة: {Math.round(MOCK_MATCHES.reduce((a, m) => a + parseInt(m.match_score), 0) / MOCK_MATCHES.length)}%</span>
+                <h3 className="font-bold text-foreground">المطابقات ({loading ? "..." : matches.length})</h3>
+                {avgMatchScore > 0 && (
+                  <span className="text-xs text-green-500">متوسط الدرجة: {avgMatchScore}%</span>
+                )}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -386,19 +430,25 @@ export default function AdminDashboard() {
                       <th className="text-right p-3 text-muted-foreground font-medium">الشركة</th>
                       <th className="text-right p-3 text-muted-foreground font-medium">الوظيفة</th>
                       <th className="text-right p-3 text-muted-foreground font-medium">درجة التطابق</th>
-                      <th className="text-right p-3 text-muted-foreground font-medium">إبلاغ HR</th>
+                      <th className="text-right p-3 text-muted-foreground font-medium">الحالة</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {MOCK_MATCHES.map((match, i) => (
-                      <tr key={i} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                        <td className="p-3 font-medium text-foreground">{match.cv_name}</td>
-                        <td className="p-3 text-muted-foreground">{match.company_name}</td>
-                        <td className="p-3 text-muted-foreground">{match.job_title}</td>
-                        <td className="p-3"><ScoreBadge score={match.match_score} /></td>
-                        <td className="p-3"><StatusBadge status={match.notified_hr} /></td>
-                      </tr>
-                    ))}
+                    {loading ? (
+                      [1,2,3].map(i => <LoadingRow key={i} cols={5} />)
+                    ) : matches.length === 0 ? (
+                      <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">لا توجد مطابقات بعد</td></tr>
+                    ) : (
+                      matches.map((match, i) => (
+                        <tr key={i} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
+                          <td className="p-3 font-medium text-foreground">{match.cv_name || match.candidate_name || "—"}</td>
+                          <td className="p-3 text-muted-foreground">{match.company_name || "—"}</td>
+                          <td className="p-3 text-muted-foreground">{match.job_title || "—"}</td>
+                          <td className="p-3"><ScoreBadge score={match.match_score || match.ai_score || "0"} /></td>
+                          <td className="p-3"><StatusBadge status={match.notified_hr || match.status || "—"} /></td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -411,7 +461,7 @@ export default function AdminDashboard() {
           <div className="fade-in-up">
             <div className="bg-card border border-border rounded-xl overflow-hidden">
               <div className="p-4 border-b border-border flex items-center justify-between">
-                <h3 className="font-bold text-foreground">الشركات ({MOCK_COMPANIES.length})</h3>
+                <h3 className="font-bold text-foreground">الشركات ({loading ? "..." : companies.length})</h3>
                 <span className="text-xs text-muted-foreground">CRM Pipeline</span>
               </div>
               <div className="overflow-x-auto">
@@ -419,36 +469,34 @@ export default function AdminDashboard() {
                   <thead>
                     <tr className="border-b border-border bg-muted/30">
                       <th className="text-right p-3 text-muted-foreground font-medium">الشركة</th>
+                      <th className="text-right p-3 text-muted-foreground font-medium">HR</th>
                       <th className="text-right p-3 text-muted-foreground font-medium">القطاع</th>
-                      <th className="text-right p-3 text-muted-foreground font-medium">مسؤول HR</th>
-                      <th className="text-right p-3 text-muted-foreground font-medium">حالة CRM</th>
+                      <th className="text-right p-3 text-muted-foreground font-medium">المطابقات</th>
+                      <th className="text-right p-3 text-muted-foreground font-medium">الحالة</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {MOCK_COMPANIES.map((company, i) => (
-                      <tr key={i} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
-                        <td className="p-3 font-medium text-foreground">{company.company_name}</td>
-                        <td className="p-3 text-muted-foreground">{company.industry}</td>
-                        <td className="p-3 text-muted-foreground">{company.hr_name}</td>
-                        <td className="p-3"><StatusBadge status={company.status} /></td>
-                      </tr>
-                    ))}
+                    {loading ? (
+                      [1,2].map(i => <LoadingRow key={i} cols={5} />)
+                    ) : companies.length === 0 ? (
+                      <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">لا توجد شركات بعد</td></tr>
+                    ) : (
+                      companies.map((company, i) => (
+                        <tr key={i} className="border-b border-border/50 hover:bg-muted/20 transition-colors">
+                          <td className="p-3 font-medium text-foreground">{company.company_name || "—"}</td>
+                          <td className="p-3 text-muted-foreground">{company.hr_name || company.contact_name || "—"}</td>
+                          <td className="p-3 text-muted-foreground">{company.industry || "—"}</td>
+                          <td className="p-3 text-center text-muted-foreground">{company.match_count || "—"}</td>
+                          <td className="p-3"><StatusBadge status={company.status || "New Lead"} /></td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
             </div>
           </div>
         )}
-
-        {/* Footer */}
-        <div className="mt-8 pt-4 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-          <span>وظفني Dashboard v3.0 — المرحلة الثالثة</span>
-          <div className="flex items-center gap-4">
-            <Link href="/company"><span className="hover:text-primary cursor-pointer transition-colors">لوحة الشركات</span></Link>
-            <Link href="/candidate"><span className="hover:text-primary cursor-pointer transition-colors">لوحة المرشحين</span></Link>
-            <span dir="ltr">wazafni.net</span>
-          </div>
-        </div>
       </div>
     </div>
   );
