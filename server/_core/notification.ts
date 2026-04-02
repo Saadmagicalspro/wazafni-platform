@@ -57,15 +57,25 @@ const validatePayload = (input: NotificationPayload): NotificationPayload => {
   return { title, content };
 };
 
+// ─── GLOBAL SILENT MODE ───────────────────────────────────────────────────────
+// مُعطَّل حتى تتوفر بيانات حقيقية على المنصة (وظائف + مرشحون)
+// لإعادة التفعيل: أضف AGENT_NOTIFICATIONS_ENABLED=true في .env على السيرفر
+const AGENT_NOTIFICATIONS_ENABLED =
+  process.env.AGENT_NOTIFICATIONS_ENABLED === "true";
+
 /**
  * Dispatches a project-owner notification through the Manus Notification Service.
- * Returns `true` if the request was accepted, `false` when the upstream service
- * cannot be reached (callers can fall back to email/slack). Validation errors
- * bubble up as TRPC errors so callers can fix the payload.
+ * SILENT_MODE: disabled by default until platform has real data.
  */
 export async function notifyOwner(
   payload: NotificationPayload
 ): Promise<boolean> {
+  // ── SILENT: block all agent notifications ──────────────────────────────────
+  if (!AGENT_NOTIFICATIONS_ENABLED) {
+    console.log(`[Notification] SILENT — blocked: "${payload.title?.slice(0, 60)}"`);
+    return false;
+  }
+
   const { title, content } = validatePayload(payload);
 
   if (!ENV.forgeApiUrl) {
